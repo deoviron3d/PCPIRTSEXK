@@ -19,21 +19,64 @@ jobs:
         run: |
           unzip -q PortDeck-0.4.zip -d unpacked
 
-      - name: Apply Swift fix and validate
+      - name: Fix download delegate and validate
         run: |
           cd unpacked/PortDeck
+
           python3 - <<'PY'
           from pathlib import Path
 
           path = Path("Sources/Core/PlatformServices.swift")
           source = path.read_text()
 
-          needle = """        if let id { onProgress?(id, totalBytesWritten, totalBytesExpectedToWrite) }
-              }
-          }
-          """
+          marker = "private final class DownloadProgressDelegate: NSObject, URLSessionDownloadDelegate"
+          start = source.find(marker)
 
-          replacement = """        if let id { onProgress?(id, totalBytesWritten, totalBytesExpectedToWrite) }
+          if start == -1:
+              raise SystemExit("ERROR: DownloadProgressDelegate class not found.")
+
+          opening = source.find("{", start)
+          if opening == -1:
+              raise SystemExit("ERROR: Class opening brace not found.")
+
+          depth = 0
+          end = None
+
+          for i in range(opening, len(source)):
+              if source[i] == "{":
+                  depth += 1
+              elif source[i] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      end = i + 1
+                      break
+
+          if end is None:
+              raise SystemExit("ERROR: Could not locate class ending.")
+
+          replacement = '''private final class DownloadProgressDelegate: NSObject, URLSessionDownloadDelegate {
+              var onProgress: ((UUID, Int64, Int64) -> Void)?
+              private let lock = NSLock()
+              private var currentItemID: UUID?
+
+              func setCurrentItemID(_ id: UUID?) {
+                  lock.lock()
+                  currentItemID = id
+                  lock.unlock()
+              }
+
+              func urlSession(_ session: URLSession,
+                              downloadTask: URLSessionDownloadTask,
+                              didWriteData bytesWritten: Int64,
+                              totalBytesWritten: Int64,
+                              totalBytesExpectedToWrite: Int64) {
+                  lock.lock()
+                  let id = currentItemID
+                  lock.unlock()
+
+                  if let id {
+                      onProgress?(id, totalBytesWritten, totalBytesExpectedToWrite)
+                  }
               }
 
               func urlSession(_ session: URLSession,
@@ -41,16 +84,12 @@ jobs:
                               didFinishDownloadingTo location: URL) {
                   // The async download call handles the temporary file.
               }
-          }
-          """
+          }'''
 
-          if "didFinishDownloadingTo location:" not in source:
-              if source.count(needle) != 1:
-                  raise SystemExit("Could not safely locate the delegate code. No changes made.")
-              source = source.replace(needle, replacement, 1)
-              path.write_text(source)
+          source = source[:start] + replacement + source[end:]
+          path.write_text(source)
 
-          print("Download delegate fix checked.")
+          print("DownloadProgressDelegate replaced successfully.")
           PY
 
           chmod +x Tools/validate_project.sh
@@ -59,8 +98,11 @@ jobs:
       - name: Run iPhone simulator tests
         run: |
           cd unpacked/PortDeck
+
           DEVICE=$(xcrun simctl list devices available | sed -nE 's/.*iPhone.*\(([A-F0-9-]{36})\).*/\1/p' | head -n 1)
+
           test -n "$DEVICE"
+
           xcodebuild \
             -project PortDeck.xcodeproj \
             -scheme PortDeck \
@@ -71,6 +113,7 @@ jobs:
       - name: Build iPhone app
         run: |
           cd unpacked/PortDeck
+
           xcodebuild \
             -project PortDeck.xcodeproj \
             -scheme PortDeck \
@@ -86,8 +129,11 @@ jobs:
       - name: Package unsigned IPA
         run: |
           cd unpacked/PortDeck
+
           mkdir -p Payload
+
           cp -R build/device/Build/Products/Release-iphoneos/PortDeck.app Payload/
+
           zip -qr PortDeck-unsigned.ipa Payload
 
       - uses: actions/upload-artifact@v4
