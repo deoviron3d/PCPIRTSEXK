@@ -1,0 +1,62 @@
+
+name: Build PortDeck from ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'PortDeck-0.4.0.zip'
+      - '.github/workflows/cloud-build.yml'
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract project
+        run: |
+          unzip -q PortDeck-0.4.0.zip -d unpacked
+          cd unpacked/PortDeck
+          chmod +x Tools/validate_project.sh
+          Tools/validate_project.sh
+
+      - name: Run iPhone simulator tests
+        run: |
+          cd unpacked/PortDeck
+          DEVICE=$(xcrun simctl list devices available | sed -nE 's/.*iPhone.*\(([A-F0-9-]{36})\).*/\1/p' | head -n 1)
+          test -n "$DEVICE"
+          xcodebuild \
+            -project PortDeck.xcodeproj \
+            -scheme PortDeck \
+            -destination "platform=iOS Simulator,id=$DEVICE" \
+            CODE_SIGNING_ALLOWED=NO \
+            test
+
+      - name: Build iPhone app
+        run: |
+          cd unpacked/PortDeck
+          xcodebuild \
+            -project PortDeck.xcodeproj \
+            -scheme PortDeck \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY='' \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          cd unpacked/PortDeck
+          mkdir -p Payload
+          cp -R build/device/Build/Products/Release-iphoneos/PortDeck.app Payload/
+          zip -qr PortDeck-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PortDeck-unsigned-IPA
+          path: unpacked/PortDeck/PortDeck-unsigned.ipa
