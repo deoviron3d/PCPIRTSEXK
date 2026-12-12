@@ -43,6 +43,43 @@ struct CompatibilityRecord: Codable, Identifiable, Equatable {
     var graphicsBackend: String?
     var settingsSummary: String?
     var updatedAt: Date = Date()
+
+    private enum CodingKeys: String, CodingKey {
+        case id, gameID, status, notes, runtimeVersion
+        case gameBuild, deviceModel, osVersion, graphicsBackend, settingsSummary, updatedAt
+    }
+
+    // Synthesized Codable requires every non-optional property, even when it has
+    // a declaration-time default. Decode legacy records with safe defaults.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        gameID = try values.decode(UUID.self, forKey: .gameID)
+        status = try values.decodeIfPresent(CompatibilityStatus.self, forKey: .status) ?? .untested
+        notes = try values.decodeIfPresent(String.self, forKey: .notes) ?? ""
+        runtimeVersion = try values.decodeIfPresent(String.self, forKey: .runtimeVersion) ?? ""
+        gameBuild = try values.decodeIfPresent(String.self, forKey: .gameBuild)
+        deviceModel = try values.decodeIfPresent(String.self, forKey: .deviceModel)
+        osVersion = try values.decodeIfPresent(String.self, forKey: .osVersion)
+        graphicsBackend = try values.decodeIfPresent(String.self, forKey: .graphicsBackend)
+        settingsSummary = try values.decodeIfPresent(String.self, forKey: .settingsSummary)
+        updatedAt = try values.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(id, forKey: .id)
+        try values.encode(gameID, forKey: .gameID)
+        try values.encode(status, forKey: .status)
+        try values.encode(notes, forKey: .notes)
+        try values.encode(runtimeVersion, forKey: .runtimeVersion)
+        try values.encodeIfPresent(gameBuild, forKey: .gameBuild)
+        try values.encodeIfPresent(deviceModel, forKey: .deviceModel)
+        try values.encodeIfPresent(osVersion, forKey: .osVersion)
+        try values.encodeIfPresent(graphicsBackend, forKey: .graphicsBackend)
+        try values.encodeIfPresent(settingsSummary, forKey: .settingsSummary)
+        try values.encode(updatedAt, forKey: .updatedAt)
+    }
 }
 
 @MainActor
