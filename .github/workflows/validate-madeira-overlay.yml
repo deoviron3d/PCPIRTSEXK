@@ -60,3 +60,13 @@ jobs:
           grep -q 'PortDeckImportReviewView' Madeira/app/Madeira/Library.swift
           grep -q 'Import PortDeck library' Madeira/app/Madeira/Library.swift
           grep -q '10 \* 1024 \* 1024' Madeira/app/Madeira/Library.swift
+
+      - name: Set up Swift for syntax validation
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.0"
+
+      - name: Parse patched Madeira Swift sources
+        run: |
+          set -euo pipefail
+          swiftc -frontend -parse Madeira/app/Madeira/Library.swift Madeira/app/Madeira/ContentView.swift
