@@ -6,6 +6,7 @@
 
 - Repository: https://github.com/deoviron3d/PCPIRTSEXK
 - Active engineering branch: `integration/madeira-engine-foundation`
+- Current feature branch: `feature/native-madeira-vulkan-diagnostics`
 - Default branch: `main`
 - Open integration pull request: https://github.com/deoviron3d/PCPIRTSEXK/pull/1
 - Product: PortDeck, an iOS game-library/runtime project exploring integration with the Madeira Windows-game runtime.
@@ -19,7 +20,7 @@
 | `.github/workflows/cloud-build.yml` | Safely extracts, validates, tests, builds, and packages PortDeck | Change only for a defined build requirement; preserve safety checks. |
 | `.github/workflows/extract-portdeck-source.yml` | Validates ZIP and refreshes the generated source mirror | Preserve path, symlink, duplicate-entry, and size checks. |
 | `.github/workflows/build-madeira-engine.yml` | Builds and verifies the Madeira engine IPA from pinned upstream source | Keep upstream revision pinned unless an explicit upgrade is planned and tested. |
-| `docs/` | Architecture, roadmap, and project guidance | Keep statements aligned with current repository state and verified evidence. |
+| `docs/` | Architecture notes, roadmaps, and project guidance | Keep statements aligned with current repository state and verified evidence. |
 
 ### Madeira dependency
 
@@ -39,6 +40,16 @@
 - AOT is not implemented or enabled. Do not add an AOT toggle or claim AOT capability without a real implementation and tests.
 - Physical-device installation, runtime/JIT requirements, and representative Windows-game execution require separate device testing.
 - No project logo has been supplied. Do not invent or add one without authorization.
+
+## Master feature roadmap and default advancement order
+
+- **Authoritative product backlog:** [`docs/MASTER_FEATURE_ROADMAP.md`](docs/MASTER_FEATURE_ROADMAP.md).
+- This master feature roadmap is separate from [`docs/ROADMAP.md`](docs/ROADMAP.md), which tracks engineering milestones and verified release readiness.
+- When the user asks for general progress or an "advancement" without naming a feature, start with the first unfinished task in the first phase of `MASTER_FEATURE_ROADMAP.md` and work in listed order.
+- Do not skip to a later phase because it is easier or more convenient. Break the first unfinished item into small, independently reviewable tasks.
+- Only change priority when the user explicitly requests a different feature or changes the order.
+- Mark roadmap work complete only after relevant implementation and acceptance evidence are verified. If blocked, document the blocker and continue with the next unblocked subtask in the same phase.
+- At the time this rule was added, Phase 1 — Native Madeira foundation is the first priority.
 
 ## Build and validation workflows
 
@@ -83,7 +94,7 @@ Use one small, independently reviewable task at a time.
 Copy and fill in only the sections relevant to a task:
 
 ```text
-Project: PortDeck iOS app; branch: integration/madeira-engine-foundation.
+Project: PortDeck iOS app; branch: feature/native-madeira-vulkan-diagnostics.
 Task: [one specific change or diagnosis]
 Mode: Build | Debug | Design | Refactor | Documentation
 Context: [relevant file paths, current behavior, exact error/log excerpt]
@@ -107,9 +118,10 @@ After each meaningful task, append or summarize:
 
 ## Related documentation
 
+- [Master feature roadmap](docs/MASTER_FEATURE_ROADMAP.md)
+- [Engineering milestone roadmap](docs/ROADMAP.md)
 - [Contributing guide](../CONTRIBUTING.md)
 - [Project structure](PROJECT_STRUCTURE.md)
-- [Roadmap](ROADMAP.md)
 - [Madeira integration notes](MADEIRA_PORTDECK_INTEGRATION.md)
 - [Native Madeira integration plan](MADEIRA_NATIVE_INTEGRATION_PLAN.md)
 - [GitHub Actions](https://github.com/deoviron3d/PCPIRTSEXK/actions)
