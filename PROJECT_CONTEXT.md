@@ -124,6 +124,13 @@ After each meaningful task, append or summarize:
 - First Phase 1 roadmap task is complete at source-inspection level. Next task: define the minimal native PortDeck-to-Madeira integration boundary and validate it without changing the runtime launch path.
 - No application source code changed in this investigation checkpoint.
 
+## Native integration boundary checkpoint
+
+- Boundary decision: [`docs/MADEIRA_INTEGRATION_BOUNDARY.md`](docs/MADEIRA_INTEGRATION_BOUNDARY.md).
+- Madeira remains the sole native execution host and owns process startup, Wine/FEX session, Metal presentation, global input, runtime configuration, and session diagnostics.
+- PortDeck contributes library identity, metadata, compatibility evidence, and user-facing management through a narrow app-layer integration service. No Madeira `pd_*` ABI, second Wine process, second render surface, or duplicate input/session manager is permitted.
+- The boundary is an architecture decision only. No application source was changed and no build/device validation is implied. Next roadmap task: integrate PortDeck's game library with Madeira discovery and launch lifecycle, beginning with a read-only mapping spike.
+
 ## Related documentation
 
 - [Master feature roadmap](docs/MASTER_FEATURE_ROADMAP.md)
