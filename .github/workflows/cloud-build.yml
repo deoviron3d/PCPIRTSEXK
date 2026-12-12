@@ -18,6 +18,7 @@ on:
     paths:
       - 'PortDeck/**'
       - 'PortDeck-0.4.zip'
+      - '.github/workflows/cloud-build.yml'
 
 permissions:
   contents: read
