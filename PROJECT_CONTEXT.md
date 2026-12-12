@@ -116,6 +116,14 @@ After each meaningful task, append or summarize:
 - **Known limitations:**
 - **Next smallest task:**
 
+## Madeira lifecycle investigation checkpoint
+
+- Source-level lifecycle/API map: [`docs/MADEIRA_LIFECYCLE_INTEGRATION_MAP.md`](docs/MADEIRA_LIFECYCLE_INTEGRATION_MAP.md), based on pinned Madeira commit `fbad430410b4075192166172447c859714726de9`.
+- Confirmed Madeira is the native execution host, not a framework implementing PortDeck's `pd_*` C ABI. PortDeck's `NativeFrameworkRuntime` must not be used to load the Madeira app.
+- Mapped process/scene startup, library/session lifecycle, Wine start/finish, singleton Metal surface, input ownership, global/per-game config, storage prefix, and diagnostics.
+- First Phase 1 roadmap task is complete at source-inspection level. Next task: define the minimal native PortDeck-to-Madeira integration boundary and validate it without changing the runtime launch path.
+- No application source code changed in this investigation checkpoint.
+
 ## Related documentation
 
 - [Master feature roadmap](docs/MASTER_FEATURE_ROADMAP.md)
