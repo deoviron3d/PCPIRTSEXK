@@ -152,3 +152,14 @@ After each meaningful task, append or summarize:
 - This is a safe incremental-build optimization, not a guarantee that every build will be short. First run after cache introduction is cold; cache size/eviction and upstream build-script behavior affect savings.
 - No engine build was triggered by this workflow change. Validate the new cache-hit behavior on the next manually dispatched Madeira build and compare cache hit/miss plus elapsed build steps.
 - Workflow change commits: `8d7ac1126ab4070a0c802f8622c188038eca2530` (cache implementation) and `79afbc7f46939ea89da1b73010592f9a4ed8ebe0` (trigger scope).
+
+
+## GitHub Actions cleanup checkpoint
+
+- The three active Actions runs were not three different build types: all three were instances of the same `Build Madeira engine IPA` workflow, triggered by two branch contexts (feature PR and integration branch).
+- Set `.github/workflows/build-madeira-engine.yml` to `workflow_dispatch` only on both `feature/native-madeira-vulkan-diagnostics` and `integration/madeira-engine-foundation`. Expensive Madeira builds now require an explicit manual start.
+- Set `cancel-in-progress: false` on both branches so a new run cannot terminate an active engine build.
+- The feature branch retains the cache-enabled build workflow; the integration branch workflow retains its existing build recipe but no longer auto-triggers on pushes/PRs.
+- The two remaining workflows have separate responsibilities: `cloud-build.yml` validates/builds/packages PortDeck from the canonical ZIP; `extract-portdeck-source.yml` synchronizes the browsable source mirror. They are not duplicate Madeira builds and were retained.
+- At verification time, three already-created Madeira runs remained active/queued: `48993937915` (pending PR run), `48993435530` (running PR run), and `48990171600` (running integration push run). The available GitHub connection exposes run/job reads and reruns but no cancel-run action, so these existing runs could not be cancelled from this session. No further Madeira runs should be auto-created by ordinary source/docs/PR changes.
+- Workflow commits: feature branch `76bc045f310018cbdd79cc87ba8dc6093e4c84f2`; integration branch `c8fa062225394365890fe491f13da3be43dc161e`.
