@@ -11,6 +11,9 @@ struct LibraryView: View {
     @State private var favoritesOnly = false
     @State private var selectedCategory = "All categories"
     @State private var editingGame: GameEntry?
+    @State private var isExportingLibrary = false
+    @State private var exportDocument: MadeiraLibraryExportDocument?
+    @State private var exportError: String?
 
     private var categories: [String] {
         Array(Set(library.games.compactMap { $0.category?.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -116,10 +119,32 @@ struct LibraryView: View {
             }
             .navigationTitle("PortDeck")
             .searchable(text: $query, prompt: "Search games")
+            .fileExporter(
+                isPresented: $isExportingLibrary,
+                document: exportDocument,
+                contentType: .json,
+                defaultFilename: "PortDeck-Library-Export"
+            ) { result in
+                if case .failure(let error) = result {
+                    exportError = "The library export could not be saved: \(error.localizedDescription)"
+                }
+                exportDocument = nil
+            }
+            .alert("Library export issue", isPresented: Binding(
+                get: { exportError != nil },
+                set: { if !$0 { exportError = nil } }
+            )) {
+                Button("OK") { exportError = nil }
+            } message: {
+                Text(exportError ?? "")
+            }
             .toolbar {
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
                     Button { showManagement = true } label: { Image(systemName: "slider.horizontal.3") }
                         .accessibilityLabel("Game management")
+                    Button { exportLibrary() } label: { Image(systemName: "square.and.arrow.up") }
+                        .accessibilityLabel("Export library for Madeira")
+                        .disabled(library.games.isEmpty)
                     Button { showAdd = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Add game")
                 }
@@ -149,6 +174,16 @@ struct LibraryView: View {
                     library.update(updated)
                 })
             }
+        }
+    }
+
+    private func exportLibrary() {
+        do {
+            exportDocument = try MadeiraLibraryExportDocument(games: library.games)
+            isExportingLibrary = true
+        } catch {
+            exportError = "The library export could not be prepared: \(error.localizedDescription)"
+            Diagnostics.shared.record("library-export", exportError ?? "Export preparation failed.")
         }
     }
 
