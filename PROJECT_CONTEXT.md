@@ -1,0 +1,114 @@
+# PortDeck project context
+
+> Maintained source of truth for future development sessions. Update this file when architecture, source ownership, build behavior, or verified project status changes. Do not treat chat history as authoritative when it conflicts with the repository.
+
+## Project identity
+
+- Repository: https://github.com/deoviron3d/PCPIRTSEXK
+- Active engineering branch: `integration/madeira-engine-foundation`
+- Default branch: `main`
+- Open integration pull request: https://github.com/deoviron3d/PCPIRTSEXK/pull/1
+- Product: PortDeck, an iOS game-library/runtime project exploring integration with the Madeira Windows-game runtime.
+
+## Architecture and source ownership
+
+| Path / component | Role | Source-of-truth rule |
+| --- | --- | --- |
+| `PortDeck-0.4.zip` | Original PortDeck project archive; canonical input to the ZIP build | Update this archive when changing the original PortDeck app source. |
+| `PortDeck/` | Browsable Xcode source mirror | Generated from the ZIP by `extract-portdeck-source.yml`; do not edit independently. |
+| `.github/workflows/cloud-build.yml` | Safely extracts, validates, tests, builds, and packages PortDeck | Change only for a defined build requirement; preserve safety checks. |
+| `.github/workflows/extract-portdeck-source.yml` | Validates ZIP and refreshes the generated source mirror | Preserve path, symlink, duplicate-entry, and size checks. |
+| `.github/workflows/build-madeira-engine.yml` | Builds and verifies the Madeira engine IPA from pinned upstream source | Keep upstream revision pinned unless an explicit upgrade is planned and tested. |
+| `docs/` | Architecture, roadmap, and project guidance | Keep statements aligned with current repository state and verified evidence. |
+
+### Madeira dependency
+
+- Upstream: https://github.com/willfaust/Madeira
+- Pinned commit: `fbad430410b4075192166172447c859714726de9`
+- The build initializes submodules recursively.
+- License: GPL-3.0-or-later with Madeira Converter Exception. Preserve upstream and dependency notices.
+- Madeira is a full iOS app/runtime stack, not a drop-in framework for PortDeck's existing generic C runtime adapter.
+
+## Verified facts and important limits
+
+- PortDeck's ZIP extraction, source-mirror comparison, project validation, simulator tests, simulator app build, and unsigned iPhone IPA packaging have passed in GitHub Actions (see successful run [#48990250142](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/48990250142)).
+- The PortDeck workflow uploads simulator and unsigned IPA artifacts. Artifacts have limited retention; check the run's Artifacts section.
+- A successful build or valid IPA archive does **not** prove signing, installation, physical-device launch, or Windows-game compatibility.
+- Madeira's engine IPA archive has previously passed CI packaging verification. Check the latest Actions run before stating its current status.
+- PortDeck + Madeira UI integration is not complete.
+- AOT is not implemented or enabled. Do not add an AOT toggle or claim AOT capability without a real implementation and tests.
+- Physical-device installation, runtime/JIT requirements, and representative Windows-game execution require separate device testing.
+- No project logo has been supplied. Do not invent or add one without authorization.
+
+## Build and validation workflows
+
+Run or inspect the relevant workflow after a change:
+
+1. **Build PortDeck from ZIP** — `.github/workflows/cloud-build.yml`; validates archive safety, confirms the generated mirror matches, runs project validation and simulator tests, builds simulator and iPhone targets, verifies packages, and uploads artifacts.
+2. **Synchronize extracted source** — `.github/workflows/extract-portdeck-source.yml`; regenerates `PortDeck/` from `PortDeck-0.4.zip`.
+3. **Build Madeira engine IPA** — `.github/workflows/build-madeira-engine.yml`; checks out the pinned Madeira revision and recursive submodules, builds the engine, verifies the IPA archive, and uploads it.
+
+Actions: https://github.com/deoviron3d/PCPIRTSEXK/actions
+
+Never equate a green check on one workflow with validation of unrelated workflows or end-to-end device behavior. Inspect the specific run, jobs, steps, logs, and artifacts.
+
+## Development protocol
+
+Use one small, independently reviewable task at a time.
+
+1. **Context** — identify the exact branch, relevant files, source-of-truth ownership, and current behavior.
+2. **Inspect** — read the actual code, workflow, tests, and relevant logs before proposing a change.
+3. **Plan** — state the root cause or intended behavior, scope, risks, and acceptance checks.
+4. **Change** — make the smallest focused change; avoid unrelated refactors.
+5. **Validate** — run the narrowest relevant checks, then the applicable GitHub Actions workflow.
+6. **Review** — inspect the diff and complete relevant logs; verify generated artifacts when applicable.
+7. **Checkpoint** — record commit, changed files, test/build evidence, limitations, and next step.
+
+### Required safeguards
+
+- Do not guess at code, file paths, APIs, or error causes. Inspect them first.
+- Do not make broad multi-system changes in one task.
+- Do not delete tests, validation, archive safety checks, or build safeguards to obtain a green check.
+- Do not edit generated `PortDeck/` files as the sole source change.
+- Do not change the Madeira pin or submodules silently.
+- Do not claim a fix/build/test succeeded until the relevant tool or CI result confirms it.
+- On failure, identify the first meaningful failing step and root cause before editing.
+- Re-fetch the latest file/blob SHA before updating a file if GitHub reports a conflict.
+- Keep unrelated workflows and app source untouched when working on documentation or CI-only tasks.
+- Never merge pull request #1 without explicit user approval.
+- The automatic repair workflow was intentionally removed. Do not recreate automatic code-repair commits or bots unless explicitly requested.
+
+## Standard task prompt
+
+Copy and fill in only the sections relevant to a task:
+
+```text
+Project: PortDeck iOS app; branch: integration/madeira-engine-foundation.
+Task: [one specific change or diagnosis]
+Mode: Build | Debug | Design | Refactor | Documentation
+Context: [relevant file paths, current behavior, exact error/log excerpt]
+Constraints: Preserve ZIP/source-mirror ownership, existing tests and safety checks; no unrelated changes.
+Acceptance checks: [observable behavior and commands/workflows that must pass]
+Expected output: Focused commit, validation evidence, changed-file summary, known limitations, next checkpoint.
+```
+
+## Change checkpoint template
+
+After each meaningful task, append or summarize:
+
+- **Task / mode:**
+- **Branch and commit:**
+- **Files changed:**
+- **Root cause or design decision:**
+- **Validation performed:**
+- **Results:** passed / failed / not run (with evidence)
+- **Known limitations:**
+- **Next smallest task:**
+
+## Related documentation
+
+- [Contributing guide](../CONTRIBUTING.md)
+- [Project structure](PROJECT_STRUCTURE.md)
+- [Roadmap](ROADMAP.md)
+- [Madeira integration notes](MADEIRA_PORTDECK_INTEGRATION.md)
+- [GitHub Actions](https://github.com/deoviron3d/PCPIRTSEXK/actions)
