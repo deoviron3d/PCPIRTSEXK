@@ -45,17 +45,26 @@ struct LibraryView: View {
                         }
                         Section {
                             if visible.isEmpty {
-                                ContentUnavailableView {
-                                    Label("No matching games", systemImage: "magnifyingglass")
-                                } description: {
+                                VStack(spacing: 10) {
+                                    Image(systemName: "magnifyingglass")
+                                        .font(.system(size: 30))
+                                        .foregroundStyle(.secondary)
+                                    Text("No matching games")
+                                        .font(.headline)
                                     Text("Try a different search or clear the active filters.")
-                                } actions: {
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                        .multilineTextAlignment(.center)
                                     Button("Clear search and filters") {
                                         query = ""
                                         favoritesOnly = false
                                         selectedCategory = "All categories"
                                     }
+                                    .buttonStyle(.bordered)
                                 }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 24)
+                                .listRowSeparator(.hidden)
                             } else {
                                 ForEach(visible) { game in
                             Button { open(game) } label: { row(game) }
