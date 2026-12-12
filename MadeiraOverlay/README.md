@@ -43,5 +43,12 @@ Madeira app target.
 
 ## Current state
 
-No patch is present yet. This directory establishes patch ownership and review
-rules only; it does not implement runtime integration or change the Madeira build.
+The first patch, `patches/0001-read-only-library-snapshot.patch`, adds a read-only
+snapshot adapter in Madeira's existing `Library.swift` compilation unit. It exposes
+Madeira UUID, title, drive_c-relative executable path, architecture bits, and last-played
+date. It does not mutate, persist, reconcile, or launch entries.
+
+The manual Madeira build workflow applies the patch only after verifying the pinned
+upstream revision, using `git apply --check` first. This is a source integration slice;
+it still needs an actual Madeira Xcode build and follow-up tests before it can be
+considered compile-verified. No engine build has been started by adding this overlay.
