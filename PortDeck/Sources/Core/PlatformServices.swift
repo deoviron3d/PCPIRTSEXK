@@ -36,6 +36,12 @@ struct CompatibilityRecord: Codable, Identifiable, Equatable {
     var status: CompatibilityStatus = .untested
     var notes: String = ""
     var runtimeVersion: String = ""
+    // Optional evidence fields preserve decoding of older compatibility records.
+    var gameBuild: String?
+    var deviceModel: String?
+    var osVersion: String?
+    var graphicsBackend: String?
+    var settingsSummary: String?
     var updatedAt: Date = Date()
 }
 
