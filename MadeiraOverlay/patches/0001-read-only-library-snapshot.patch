@@ -1,38 +1,73 @@
 diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 --- a/app/Madeira/Library.swift
 +++ b/app/Madeira/Library.swift
-@@ -7024,5 +7024,34 @@
+diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
+--- a/app/Madeira/Library.swift
++++ b/app/Madeira/Library.swift
+@@ -176,3 +176,4 @@
+ struct LibraryEntry: Codable, Identifiable {
+     var id = UUID()
++    var portDeckID: UUID? = nil
+     var title: String
+@@ -7024,5 +7024,59 @@
  extension View {
      func smartPunctuationOff() -> some View {
          background(SmartPunctuationOff().frame(width: 0, height: 0))
      }
  }
 +
-+// PortDeck integration overlay (read-only discovery slice).
-+// Madeira remains the sole owner of the authoritative library and launch lifecycle.
-+struct PortDeckMadeiraGameSnapshot: Identifiable {
-+    /// Madeira's stable library identity. PortDeck must keep its own UUID separately.
-+    let id: UUID
-+    let title: String
-+    /// Relative to Madeira's Wine drive_c; never treat this as a PortDeck bookmark.
-+    let executablePath: String
-+    let architectureBits: Int
-+    let lastPlayed: Date?
++// PortDeck integration overlay: stable external identity without replacing
++// Madeira's own UUID or creating a second authoritative game catalogue.
++enum PortDeckMadeiraAssociationResult: Equatable {
++    case associated
++    case alreadyAssociated
++    case entryNotFound
++    case portDeckIdentityAlreadyUsed
++    case madeiraEntryAlreadyMapped
++    case persistenceFailed
 +}
 +
 +@MainActor
-+enum PortDeckMadeiraLibraryAdapter {
-+    /// A read-only snapshot of Madeira's current library. This deliberately does not
-+    /// persist, reconcile, mutate, or launch entries.
-+    static func snapshot() -> [PortDeckMadeiraGameSnapshot] {
-+        LibraryModel.shared.entries.map { entry in
-+            PortDeckMadeiraGameSnapshot(
-+                id: entry.id,
-+                title: entry.title,
-+                executablePath: entry.relativePath,
-+                architectureBits: entry.bits,
-+                lastPlayed: entry.lastPlayed
-+            )
++extension LibraryModel {
++    /// Associates one PortDeck UUID with one existing Madeira entry.
++    /// Matching is by UUID only; titles and executable names are never used
++    /// to silently merge entries. The operation is idempotent and persisted
++    /// synchronously before success is returned.
++    func associatePortDeckGame(_ portDeckID: UUID, with madeiraEntryID: UUID)
++        -> PortDeckMadeiraAssociationResult {
++        guard let index = entries.firstIndex(where: { $0.id == madeiraEntryID }) else {
++            return .entryNotFound
 +        }
++        if entries.contains(where: { $0.portDeckID == portDeckID && $0.id != madeiraEntryID }) {
++            return .portDeckIdentityAlreadyUsed
++        }
++        if let existing = entries[index].portDeckID {
++            return existing == portDeckID ? .alreadyAssociated : .madeiraEntryAlreadyMapped
++        }
++
++        var next = entries
++        next[index].portDeckID = portDeckID
++        return persist(next, wait: true) ? .associated : .persistenceFailed
 +    }
 +}
+ 
+ // PortDeck integration overlay (read-only discovery slice).
+ // Madeira remains the sole owner of the authoritative library and launch lifecycle.
+ struct PortDeckMadeiraGameSnapshot: Identifiable {
+     /// Madeira's stable library identity. PortDeck must keep its own UUID separately.
+     let id: UUID
++    let portDeckID: UUID?
+     let title: String
+@@
+                 id: entry.id,
++                portDeckID: entry.portDeckID,
+                 title: entry.title,
+@@
+     }
++
++    /// Explicit identity association; never guesses by title or path.
++    static func associate(portDeckID: UUID, madeiraEntryID: UUID)
++        -> PortDeckMadeiraAssociationResult {
++        LibraryModel.shared.associatePortDeckGame(portDeckID, with: madeiraEntryID)
++    }
+ }
