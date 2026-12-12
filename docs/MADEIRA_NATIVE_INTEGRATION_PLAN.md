@@ -69,6 +69,8 @@ These are source/host checks, not GPU, UIKit, physical-device, or gameplay tests
 
 ### Stage 1 — Establish a native integration boundary
 
+**Decision:** the boundary is specified in [`MADEIRA_INTEGRATION_BOUNDARY.md`](MADEIRA_INTEGRATION_BOUNDARY.md). Madeira remains the native app/runtime host; PortDeck features enter through a narrow app-layer adapter and observe Madeira-owned lifecycle state. This closes the architecture-definition task, not the implementation acceptance criteria below.
+
 - [ ] Keep Madeira's upstream source pin reproducible.
 - [ ] Create a documented integration overlay/patch area in PortDeck rather than editing the fetched upstream checkout by hand.
 - [ ] Identify the minimum Madeira app screens and models needed to host PortDeck library/metadata/compatibility features.
