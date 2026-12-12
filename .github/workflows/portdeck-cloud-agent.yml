@@ -60,6 +60,7 @@ jobs:
         shell: bash
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_CLI_TRUST_WORKSPACE: "true"
           AGENT_PROMPT: |
             You are the implementation agent for PortDeck in this repository.
             Read docs/MASTER_FEATURE_ROADMAP.md and docs/PROJECT_CONTEXT.md first.
