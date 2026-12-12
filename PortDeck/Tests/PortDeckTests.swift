@@ -250,6 +250,44 @@ final class PortDeckTests: XCTestCase {
         XCTAssertEqual(decoded.summary, "A test game.")
     }
 
+    
+    func testLibraryQueryCombinesFavoriteCategoryAndMetadataSearch() {
+        let recent = Date(timeIntervalSince1970: 200)
+        let older = Date(timeIntervalSince1970: 100)
+        let favorite = GameEntry(title: "Star Quest", runtimeID: "madeira",
+                                 addedAt: recent, isFavorite: true, category: "RPG",
+                                 tags: ["space"], developer: "North Studio",
+                                 summary: "A distant adventure.")
+        let ordinary = GameEntry(title: "Puzzle Box", runtimeID: "demo",
+                                 addedAt: older, category: "Puzzle",
+                                 summary: "A space-themed puzzle.")
+        let results = GameLibraryQuery.apply(
+            to: [ordinary, favorite],
+            searchText: "NORTH",
+            favoritesOnly: true,
+            category: "RPG"
+        )
+        XCTAssertEqual(results.map(\.id), [favorite.id])
+    }
+
+    func testLibraryQuerySearchesRuntimeAndTagsAndTrimsWhitespace() {
+        let game = GameEntry(title: "Example", runtimeID: "madeira",
+                             tags: ["handheld", "action"])
+        XCTAssertEqual(GameLibraryQuery.apply(to: [game], searchText: "  MADEIRA  ").map(\.id), [game.id])
+        XCTAssertEqual(GameLibraryQuery.apply(to: [game], searchText: "HANDHELD").map(\.id), [game.id])
+        XCTAssertTrue(GameLibraryQuery.apply(to: [game], searchText: "missing").isEmpty)
+    }
+
+    func testLibraryQueryOrdersByActivityThenStableTitle() {
+        let date = Date(timeIntervalSince1970: 100)
+        let zebra = GameEntry(title: "Zebra", runtimeID: "demo", addedAt: date)
+        let alpha = GameEntry(title: "Alpha", runtimeID: "demo", addedAt: date)
+        let mostRecent = GameEntry(title: "Recent", runtimeID: "demo",
+                                   addedAt: date, lastPlayed: Date(timeIntervalSince1970: 200))
+        let results = GameLibraryQuery.apply(to: [zebra, mostRecent, alpha])
+        XCTAssertEqual(results.map(\.id), [mostRecent.id, alpha.id, zebra.id])
+    }
+
     func testWindowsHandoffProfilesAreRegisteredAndNotEmbeddable() {
         for id in ["madeira", "porthole", "iridium", "playport"] {
             let descriptor = RuntimeRegistry.descriptor(for: id)
