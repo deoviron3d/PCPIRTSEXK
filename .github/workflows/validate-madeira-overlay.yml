@@ -55,6 +55,8 @@ jobs:
           grep -q 'struct PortDeckLibraryImport: Decodable' Madeira/app/Madeira/Library.swift
           grep -q 'guard value.formatVersion == 1' Madeira/app/Madeira/Library.swift
           grep -q 'func associatePortDeckGames' Madeira/app/Madeira/Library.swift
+          grep -q 'struct PortDeckImportedMetadata: Codable' Madeira/app/Madeira/Library.swift
+          grep -q 'portDeckMetadata = association.metadata' Madeira/app/Madeira/Library.swift
           grep -q 'PortDeckImportReviewView' Madeira/app/Madeira/Library.swift
           grep -q 'Import PortDeck library' Madeira/app/Madeira/Library.swift
           grep -q '10 \* 1024 \* 1024' Madeira/app/Madeira/Library.swift
