@@ -40,9 +40,11 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
          .fullScreenCover(isPresented: $onboarding.presented) { OnboardingView() }
 @@ -3478,1 +3503,2 @@
              } label: { Label("Library options", systemImage: "line.3.horizontal.decrease") }
-+            Button("Import PortDeck library", systemImage: "square.and.arrow.down") { importPortDeckLibrary = true }
++            Button { importPortDeckLibrary = true } label: {
+                Label("Import PortDeck library", systemImage: "square.and.arrow.down")
+            }
          }
-@@ -7150,0 +7176,210 @@
+@@ -7167,0 +7168,233 @@
 +
 +// MARK: - PortDeck metadata-only library import
 +
@@ -101,7 +103,7 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 +            let title = game.title.trimmingCharacters(in: .whitespacesAndNewlines)
 +            guard !title.isEmpty, title.count <= 500, game.tags.count <= 100,
 +                  game.tags.allSatisfy({ $0.count <= 100 }),
-+                  game.summary?.count ?? 0 <= 10_000,
++                  (game.summary?.count ?? 0) <= 10_000,
 +                  identities.insert(game.portDeckID).inserted else {
 +                throw identities.contains(game.portDeckID)
 +                    ? PortDeckLibraryImportError.duplicateIdentity
