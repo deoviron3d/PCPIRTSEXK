@@ -1,6 +1,6 @@
 # PortDeck–Madeira library handoff contract
 
-Status: version 1 PortDeck JSON export is implemented in the app and covered by unit tests; Madeira import, preview, explicit association UI, and end-to-end validation remain outstanding.
+Status: PortDeck version 1 JSON export is implemented and its Xcode simulator tests/build passed. Madeira now has an overlay implementation for bounded JSON validation, an import review screen, explicit one-to-one game selection, conflict checks, and a single-snapshot UUID association write. Overlay application validation is running; Madeira compilation, dedicated importer unit tests, and physical-device handoff remain outstanding.
 
 ## Why a handoff is required
 
@@ -50,20 +50,20 @@ Do not export security-scoped bookmarks, absolute file paths, Wine prefix paths,
 ## Import and association behavior
 
 1. Validate the format identifier, supported version, UUIDs, required title fields, and payload size before presenting records.
-2. Show a preview and require user confirmation before any persistent changes.
+2. Show a review screen and require user confirmation before any persistent changes. The current review lists game identity and descriptive labels; it does not import executable data or automatically create Madeira entries.
 3. Never auto-associate by title, developer, artwork, executable name, or path.
-4. Let the user explicitly select an existing Madeira library entry for each PortDeck record.
+4. Let the user explicitly select an existing Madeira library entry for each PortDeck record. The importer requires a complete one-to-one mapping before it will save.
 5. Preserve the PortDeck UUID as external identity and the Madeira UUID as the runtime/library identity.
-6. Reject duplicate PortDeck IDs, already-mapped Madeira entries, and conflicting associations with a clear message; do not overwrite silently.
+6. Reject duplicate PortDeck IDs, duplicate Madeira selections, already-mapped Madeira entries, and conflicting associations with a clear message; do not overwrite silently. The current overlay validates the whole mapping and persists it in one Madeira library snapshot.
 7. Do not add a new launchable Madeira entry from metadata alone. A game must already exist in Madeira's own library or be installed through Madeira's supported flow.
 8. Unknown future format versions fail closed with an actionable message; malformed records are reported without partially applying the batch.
 
 ## Implementation sequence
 
 1. [x] Add deterministic PortDeck JSON export, an in-app file export action, and unit tests for metadata-only contents, null optional fields, stable UUID preservation, and deterministic ordering. Xcode build/test verification is pending.
-2. Add Madeira import preview and explicit per-record association UI using the existing overlay adapter.
-3. Persist only the PortDeck identity and approved metadata on the corresponding Madeira entry (or a documented Madeira-owned sidecar if upstream model compatibility requires it).
-4. Add tests for duplicate IDs, remapping, unknown versions, malformed payloads, cancellation, and partial failures.
+2. [x] Add bounded version-1 JSON decoding, an in-app file importer, review UI, explicit per-record association, conflict checks, and atomic UUID persistence in the Madeira overlay. Patch-application validation is pending; compilation and device behavior are not yet verified.
+3. [x] Persist the stable PortDeck UUID on the corresponding existing Madeira entry. Descriptive metadata is currently preview-only and is not copied into Madeira's library.
+4. Add dedicated tests for duplicate IDs, remapping, unknown versions, malformed payloads, cancellation, and persistence failures; static overlay checks are not a substitute for these tests.
 5. Validate the overlay, then compile the Madeira app before claiming the handoff works.
 6. Verify a real export/share/import/associate flow on an iPhone before calling the library integration complete.
 
