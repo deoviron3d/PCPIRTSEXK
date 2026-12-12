@@ -46,3 +46,6 @@ jobs:
           git -C Madeira diff --check
           grep -q 'enum PortDeckMadeiraLibraryAdapter' Madeira/app/Madeira/Library.swift
           grep -q 'LibraryModel.shared.entries.map' Madeira/app/Madeira/Library.swift
+          grep -q 'enum PortDeckMadeiraRuntimeManager' Madeira/app/Madeira/Library.swift
+          grep -q 'CFBundleShortVersionString' Madeira/app/Madeira/Library.swift
+          grep -q 'fbad430410b4075192166172447c859714726de9' Madeira/app/Madeira/Library.swift
