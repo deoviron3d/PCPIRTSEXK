@@ -1,0 +1,48 @@
+name: Validate Madeira integration overlay
+
+on:
+  push:
+    branches:
+      - feature/native-madeira-vulkan-diagnostics
+    paths:
+      - 'MadeiraOverlay/**'
+      - '.github/workflows/validate-madeira-overlay.yml'
+  pull_request:
+    paths:
+      - 'MadeiraOverlay/**'
+      - '.github/workflows/validate-madeira-overlay.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-overlay:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out PortDeck integration branch
+        uses: actions/checkout@v4
+
+      - name: Check out pinned Madeira source
+        env:
+          MADEIRA_REVISION: fbad430410b4075192166172447c859714726de9
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none https://github.com/willfaust/Madeira.git Madeira
+          git -C Madeira checkout --detach "$MADEIRA_REVISION"
+          test "$(git -C Madeira rev-parse HEAD)" = "$MADEIRA_REVISION"
+
+      - name: Apply overlay patches in order
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          patches=(MadeiraOverlay/patches/*.patch)
+          test "${#patches[@]}" -gt 0
+          for patch in "${patches[@]}"; do
+            echo "Checking $patch"
+            git -C Madeira apply --check "$GITHUB_WORKSPACE/$patch"
+            git -C Madeira apply "$GITHUB_WORKSPACE/$patch"
+          done
+          git -C Madeira diff --check
+          grep -q 'enum PortDeckMadeiraLibraryAdapter' Madeira/app/Madeira/Library.swift
+          grep -q 'LibraryModel.shared.entries.map' Madeira/app/Madeira/Library.swift
