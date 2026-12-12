@@ -286,7 +286,7 @@ struct ManagementView: View {
 
     private var diagnosticsTab: some View {
         NavigationStack {
-            Form {
+            List {
                 Section("Diagnostic export") {
                     Text("Exports PortDeck runtime, file-access, download, save-backup and compatibility events. The export excludes game content and save files.")
                         .font(.footnote).foregroundStyle(.secondary)
