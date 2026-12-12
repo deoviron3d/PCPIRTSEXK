@@ -38,7 +38,7 @@ Conceptual operations:
 - `diagnosticSummary(sessionID:)` — return a privacy-filtered summary from Madeira's existing diagnostic pipeline.
 - `applySupportedSettings(portDeckID:settings:)` — map only settings with a confirmed Madeira equivalent; report unsupported settings instead of silently approximating them.
 
-The concrete Swift types and calls must be selected from the pinned upstream source at implementation time. These operation names are a design contract, **not existing Madeira APIs**.
+The concrete Swift types and calls must be selected from the pinned upstream source at implementation time. These operation names are a design contract, **not existing Madeira APIs**. The current overlay adds `requestLaunch(portDeckID:)`, which resolves the explicit UUID association and submits the Madeira entry UUID through a handler registered by `ContentView`; that handler calls Madeira's existing `launchLibraryEntry(_:)`. The result means only that the request was handed to Madeira's flow, not that JIT, preflight, or game startup succeeded.
 
 ## Data and identity rules
 
@@ -70,7 +70,7 @@ A PortDeck integration failure must not corrupt Madeira's own library/configurat
 3. Implement a read-only readiness/build/session snapshot first.
 4. Add stable game identity mapping and duplicate-safe library reconciliation. The mapping implementation is present in the overlay and has passed patch-application validation; Madeira app compilation and persistence behavior remain unverified.
 5. Add runtime identity/version reporting. The overlay now reads the running app's bundle metadata and reports the pinned Madeira source revision. This is identity reporting only, not a runtime installation manager or JIT/game readiness check; it still requires Madeira app compilation.
-6. Add launch requests only through Madeira's existing library/session owner.
+6. Route explicit PortDeck game launch requests into Madeira's existing `launchLibraryEntry(_:)` path. The overlay now contains this bridge; patch application validation and app compilation are pending.
 7. Add supported settings mapping and diagnostic-summary observation.
 8. Add focused unit/host checks, then run the Madeira build workflow.
 9. Validate install, readiness, game launch, session cleanup, and graphics presentation on supported physical hardware before making device claims.
