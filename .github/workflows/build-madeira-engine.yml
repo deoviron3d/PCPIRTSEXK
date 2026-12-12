@@ -1,8 +1,19 @@
 name: Build Madeira engine IPA
 
 on:
-  # Native engine builds are expensive; run only on explicit request.
+  # Native engine builds are expensive. Only changes to this workflow's
+  # build recipe trigger CI; app, library, integration, and docs changes do not.
   workflow_dispatch:
+  push:
+    branches:
+      - integration/madeira-engine-foundation
+    paths:
+      - '.github/workflows/build-madeira-engine.yml'
+  pull_request:
+    branches:
+      - integration/madeira-engine-foundation
+    paths:
+      - '.github/workflows/build-madeira-engine.yml'
 
 permissions:
   contents: read
