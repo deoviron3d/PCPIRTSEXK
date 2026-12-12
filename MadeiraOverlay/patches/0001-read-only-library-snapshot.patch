@@ -1,9 +1,6 @@
 diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 --- a/app/Madeira/Library.swift
 +++ b/app/Madeira/Library.swift
-diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
---- a/app/Madeira/Library.swift
-+++ b/app/Madeira/Library.swift
 @@ -176,3 +176,4 @@
  struct LibraryEntry: Codable, Identifiable {
      var id = UUID()
