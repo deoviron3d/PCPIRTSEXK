@@ -1,4 +1,3 @@
-
 name: Build PortDeck from ZIP
 
 on:
@@ -8,101 +7,32 @@ on:
       - 'PortDeck-0.4.zip'
       - '.github/workflows/cloud-build.yml'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: macos-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v4
 
       - name: Extract project
         run: |
           unzip -q PortDeck-0.4.zip -d unpacked
 
-      - name: Fix download delegate and validate
+      - name: Validate project
         run: |
           cd unpacked/PortDeck
-
-          python3 - <<'PY'
-          from pathlib import Path
-
-          path = Path("Sources/Core/PlatformServices.swift")
-          source = path.read_text()
-
-          marker = "private final class DownloadProgressDelegate: NSObject, URLSessionDownloadDelegate"
-          start = source.find(marker)
-
-          if start == -1:
-              raise SystemExit("ERROR: DownloadProgressDelegate class not found.")
-
-          opening = source.find("{", start)
-          if opening == -1:
-              raise SystemExit("ERROR: Class opening brace not found.")
-
-          depth = 0
-          end = None
-
-          for i in range(opening, len(source)):
-              if source[i] == "{":
-                  depth += 1
-              elif source[i] == "}":
-                  depth -= 1
-                  if depth == 0:
-                      end = i + 1
-                      break
-
-          if end is None:
-              raise SystemExit("ERROR: Could not locate class ending.")
-
-          replacement = '''private final class DownloadProgressDelegate: NSObject, URLSessionDownloadDelegate {
-              var onProgress: ((UUID, Int64, Int64) -> Void)?
-              private let lock = NSLock()
-              private var currentItemID: UUID?
-
-              func setCurrentItemID(_ id: UUID?) {
-                  lock.lock()
-                  currentItemID = id
-                  lock.unlock()
-              }
-
-              func urlSession(_ session: URLSession,
-                              downloadTask: URLSessionDownloadTask,
-                              didWriteData bytesWritten: Int64,
-                              totalBytesWritten: Int64,
-                              totalBytesExpectedToWrite: Int64) {
-                  lock.lock()
-                  let id = currentItemID
-                  lock.unlock()
-
-                  if let id {
-                      onProgress?(id, totalBytesWritten, totalBytesExpectedToWrite)
-                  }
-              }
-
-              func urlSession(_ session: URLSession,
-                              downloadTask: URLSessionDownloadTask,
-                              didFinishDownloadingTo location: URL) {
-                  // The async download call handles the temporary file.
-              }
-          }'''
-
-          source = source[:start] + replacement + source[end:]
-          path.write_text(source)
-
-          print("DownloadProgressDelegate replaced successfully.")
-          PY
-
           chmod +x Tools/validate_project.sh
           Tools/validate_project.sh
 
       - name: Run iPhone simulator tests
         run: |
           cd unpacked/PortDeck
-
           DEVICE=$(xcrun simctl list devices available | sed -nE 's/.*iPhone.*\(([A-F0-9-]{36})\).*/\1/p' | head -n 1)
-
           test -n "$DEVICE"
-
           xcodebuild \
             -project PortDeck.xcodeproj \
             -scheme PortDeck \
@@ -110,10 +40,29 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             test
 
+      - name: Build iOS Simulator app
+        run: |
+          cd unpacked/PortDeck
+          xcodebuild \
+            -project PortDeck.xcodeproj \
+            -scheme PortDeck \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/simulator \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package Appetize simulator build
+        run: |
+          cd unpacked/PortDeck
+          APP_PATH="build/simulator/Build/Products/Debug-iphonesimulator/PortDeck.app"
+          test -d "$APP_PATH"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" PortDeck-Appetize-Simulator.zip
+
       - name: Build iPhone app
         run: |
           cd unpacked/PortDeck
-
           xcodebuild \
             -project PortDeck.xcodeproj \
             -scheme PortDeck \
@@ -129,14 +78,18 @@ jobs:
       - name: Package unsigned IPA
         run: |
           cd unpacked/PortDeck
-
           mkdir -p Payload
-
           cp -R build/device/Build/Products/Release-iphoneos/PortDeck.app Payload/
-
           zip -qr PortDeck-unsigned.ipa Payload
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload Appetize simulator build
+        uses: actions/upload-artifact@v4
+        with:
+          name: PortDeck-Appetize-Simulator
+          path: unpacked/PortDeck/PortDeck-Appetize-Simulator.zip
+
+      - name: Upload unsigned iPhone IPA
+        uses: actions/upload-artifact@v4
         with:
           name: PortDeck-unsigned-IPA
           path: unpacked/PortDeck/PortDeck-unsigned.ipa
