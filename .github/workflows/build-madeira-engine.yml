@@ -36,6 +36,27 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
+      - name: Apply Metal SDK atomic API compatibility fix
+        working-directory: Madeira
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("dxmt/src/airconv/shaders/air_tessellation.metal")
+          source = path.read_text()
+          old = "__metal_atomic_fetch_add_explicit(out_count, 1, int(memory_order_relaxed), __METAL_MEMORY_SCOPE_THREADGROUP__)"
+          new = "atomic_fetch_add_explicit((threadgroup atomic_int *)out_count, 1, memory_order_relaxed)"
+          if old not in source:
+              if new in source:
+                  print("Metal atomic compatibility fix already present")
+              else:
+                  raise SystemExit("Expected DXMT atomic call was not found; refusing an unsafe patch")
+          else:
+              path.write_text(source.replace(old, new, 1))
+              print("Applied Metal atomic API compatibility fix")
+          PY
+
       - name: Verify pinned source and submodules
         working-directory: Madeira
         run: |
