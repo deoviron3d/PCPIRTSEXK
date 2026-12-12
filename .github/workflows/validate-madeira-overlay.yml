@@ -47,5 +47,8 @@ jobs:
           grep -q 'enum PortDeckMadeiraLibraryAdapter' Madeira/app/Madeira/Library.swift
           grep -q 'LibraryModel.shared.entries.map' Madeira/app/Madeira/Library.swift
           grep -q 'enum PortDeckMadeiraRuntimeManager' Madeira/app/Madeira/Library.swift
+          grep -q 'func requestLaunch(portDeckID:' Madeira/app/Madeira/Library.swift
+          grep -q 'PortDeckMadeiraLibraryAdapter.launchHandler' Madeira/app/Madeira/ContentView.swift
+          grep -q 'self.launchLibraryEntry(entry)' Madeira/app/Madeira/ContentView.swift
           grep -q 'CFBundleShortVersionString' Madeira/app/Madeira/Library.swift
           grep -q 'fbad430410b4075192166172447c859714726de9' Madeira/app/Madeira/Library.swift
