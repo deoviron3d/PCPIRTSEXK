@@ -41,8 +41,8 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 @@ -3478,2 +3509,5 @@
              } label: { Label("Library options", systemImage: "line.3.horizontal.decrease") }
 +            Button { importPortDeckLibrary = true } label: {
-                Label("Import PortDeck library", systemImage: "square.and.arrow.down")
-            }
++                Label("Import PortDeck library", systemImage: "square.and.arrow.down")
++            }
          }
 @@ -7163,4 +7197,205 @@
          guard let launchHandler = launchHandler else { return .launchBridgeUnavailable }
