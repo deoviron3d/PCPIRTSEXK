@@ -10,87 +10,131 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: portdeck-zip-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: macos-latest
+    timeout-minutes: 90
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Extract project
+      - name: Verify and safely extract project archive
+        shell: bash
         run: |
-          unzip -q PortDeck-0.4.zip -d unpacked
+          set -euo pipefail
+          test -s PortDeck-0.4.zip
+          unzip -t PortDeck-0.4.zip
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import os, stat
 
-      - name: Validate project
+          destination = Path("unpacked")
+          destination.mkdir(exist_ok=True)
+          with ZipFile("PortDeck-0.4.zip") as zf:
+              members = zf.infolist()
+              if not members:
+                  raise SystemExit("Archive is empty")
+              for item in members:
+                  path = PurePosixPath(item.filename)
+                  mode = item.external_attr >> 16
+                  if path.is_absolute() or ".." in path.parts or not path.parts:
+                      raise SystemExit(f"Unsafe archive path: {item.filename!r}")
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"Symlink entry not allowed: {item.filename!r}")
+              zf.extractall(destination)
+
+          projects = list(destination.rglob("PortDeck.xcodeproj/project.pbxproj"))
+          if len(projects) != 1:
+              raise SystemExit(f"Expected one PortDeck project, found {len(projects)}")
+          project_dir = projects[0].parent.parent.resolve()
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              env.write(f"PROJECT_DIR={project_dir}\n")
+          print(f"Extracted project: {project_dir}")
+          PY
+          test -n "$PROJECT_DIR"
+          test -f "$PROJECT_DIR/PortDeck.xcodeproj/project.pbxproj"
+
+      - name: Validate project files and scripts
+        shell: bash
         run: |
-          cd unpacked/PortDeck
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          test -f Tools/validate_project.sh
           chmod +x Tools/validate_project.sh
-          chmod +x Tools/build_native_switch_ipa.sh
           Tools/validate_project.sh
 
       - name: Run iPhone simulator tests
+        shell: bash
         run: |
-          cd unpacked/PortDeck
+          set -euo pipefail
+          cd "$PROJECT_DIR"
           DEVICE=$(xcrun simctl list devices available | sed -nE 's/.*iPhone.*\(([A-F0-9-]{36})\).*/\1/p' | head -n 1)
           test -n "$DEVICE"
-          xcodebuild \
-            -project PortDeck.xcodeproj \
-            -scheme PortDeck \
-            -destination "platform=iOS Simulator,id=$DEVICE" \
-            CODE_SIGNING_ALLOWED=NO \
-            test
+          xcodebuild -project PortDeck.xcodeproj -scheme PortDeck \
+            -destination "platform=iOS Simulator,id=$DEVICE" CODE_SIGNING_ALLOWED=NO test
 
       - name: Build iOS Simulator app
+        shell: bash
         run: |
-          cd unpacked/PortDeck
-          xcodebuild \
-            -project PortDeck.xcodeproj \
-            -scheme PortDeck \
-            -configuration Debug \
-            -sdk iphonesimulator \
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          xcodebuild -project PortDeck.xcodeproj -scheme PortDeck \
+            -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/simulator \
-            CODE_SIGNING_ALLOWED=NO \
-            build
+            -derivedDataPath build/simulator CODE_SIGNING_ALLOWED=NO build
 
-      - name: Package Appetize simulator build
+      - name: Package and verify Appetize simulator build
+        shell: bash
         run: |
-          cd unpacked/PortDeck
+          set -euo pipefail
+          cd "$PROJECT_DIR"
           APP_PATH="build/simulator/Build/Products/Debug-iphonesimulator/PortDeck.app"
-          test -d "$APP_PATH"
+          test -d "$APP_PATH" && test -f "$APP_PATH/Info.plist"
           ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" PortDeck-Appetize-Simulator.zip
+          unzip -t PortDeck-Appetize-Simulator.zip
 
       - name: Build iPhone app
+        shell: bash
         run: |
-          cd unpacked/PortDeck
-          xcodebuild \
-            -project PortDeck.xcodeproj \
-            -scheme PortDeck \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build/device \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY='' \
-            build
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          xcodebuild -project PortDeck.xcodeproj -scheme PortDeck \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' build
 
-      - name: Package unsigned IPA
+      - name: Package and verify unsigned IPA
+        shell: bash
         run: |
-          cd unpacked/PortDeck
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          APP_PATH="build/device/Build/Products/Release-iphoneos/PortDeck.app"
+          test -d "$APP_PATH" && test -f "$APP_PATH/Info.plist"
           mkdir -p Payload
-          cp -R build/device/Build/Products/Release-iphoneos/PortDeck.app Payload/
-          zip -qr PortDeck-unsigned.ipa Payload
+          cp -R "$APP_PATH" Payload/
+          /usr/bin/zip -qry PortDeck-unsigned.ipa Payload
+          test -s PortDeck-unsigned.ipa
+          unzip -t PortDeck-unsigned.ipa
+          unzip -l PortDeck-unsigned.ipa | grep -E 'Payload/[^/]+\.app/Info.plist'
 
       - name: Upload Appetize simulator build
         uses: actions/upload-artifact@v4
         with:
           name: PortDeck-Appetize-Simulator
-          path: unpacked/PortDeck/PortDeck-Appetize-Simulator.zip
+          path: ${{ env.PROJECT_DIR }}/PortDeck-Appetize-Simulator.zip
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload unsigned iPhone IPA
         uses: actions/upload-artifact@v4
         with:
           name: PortDeck-unsigned-IPA
-          path: unpacked/PortDeck/PortDeck-unsigned.ipa
+          path: ${{ env.PROJECT_DIR }}/PortDeck-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
