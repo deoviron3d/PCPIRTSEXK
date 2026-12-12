@@ -7,6 +7,13 @@ on:
       - 'PortDeck-0.4.zip'
       - '.github/workflows/cloud-build.yml'
 
+  pull_request:
+    branches:
+      - integration/madeira-engine-foundation
+    paths:
+      - 'PortDeck-0.4.zip'
+      - '.github/workflows/cloud-build.yml'
+
 permissions:
   contents: read
 
