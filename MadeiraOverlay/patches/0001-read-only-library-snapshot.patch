@@ -273,6 +273,9 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 +                guard existing == association.portDeckID else { return .madeiraEntryAlreadyMapped }
 +            } else {
 +                next[index].portDeckID = association.portDeckID
++                changed = true
++            }
++            if next[index].portDeckMetadata != association.metadata {
 +                next[index].portDeckMetadata = association.metadata
 +                changed = true
 +            }
