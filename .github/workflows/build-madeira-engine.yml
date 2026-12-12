@@ -50,7 +50,7 @@ jobs:
           path = Path("tools/build/build-shader-headers.sh")
           source = path.read_text()
           start = "# Metal toolchain 32023 (Xcode 27) gave __metal_atomic_fetch_add_explicit a fifth"
-          end = "for name in \"\$\{SHADERS\[@\]\}\"; do"
+          end = 'for name in "${SHADERS[@]}"; do'
           if start not in source:
               raise SystemExit("Expected upstream Metal rewrite block was not found; refusing an unsafe edit")
           if source.count(start) != 1 or source.count(end) != 1:
