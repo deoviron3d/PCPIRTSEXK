@@ -43,10 +43,12 @@ Madeira app target.
 
 ## Current state
 
-The first patch, `patches/0001-read-only-library-snapshot.patch`, adds a read-only
-snapshot adapter in Madeira's existing `Library.swift` compilation unit. It exposes
-Madeira UUID, title, drive_c-relative executable path, architecture bits, and last-played
-date. It does not mutate, persist, reconcile, or launch entries.
+The first patch, `patches/0001-read-only-library-snapshot.patch`, adds a library snapshot
+adapter and explicit identity association in Madeira's existing `Library.swift` compilation
+unit. Each Madeira entry keeps its own UUID and may carry one optional PortDeck UUID. The
+association is UUID-only, idempotent, rejects duplicate or conflicting mappings, and persists
+through Madeira's own library writer. Snapshots expose both identities, title, drive_c-relative
+executable path, architecture bits, and last-played date. This slice does not launch games.
 
 The manual Madeira build workflow applies the patch only after verifying the pinned
 upstream revision, using `git apply --check` first. This is a source integration slice;
