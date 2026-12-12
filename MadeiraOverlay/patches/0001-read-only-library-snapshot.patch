@@ -12,7 +12,7 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
          background(SmartPunctuationOff().frame(width: 0, height: 0))
      }
  }
-+ 
++
 +// PortDeck integration overlay: stable external identity without replacing
 +// Madeira's own UUID or creating a second authoritative game catalogue.
 +enum PortDeckMadeiraAssociationResult: Equatable {
