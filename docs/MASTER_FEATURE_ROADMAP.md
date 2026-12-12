@@ -20,7 +20,7 @@
 - [x] Map Madeira's real app lifecycle, runtime, game-launch, rendering, input, storage, settings, and configuration APIs. Source-level map: [MADEIRA_LIFECYCLE_INTEGRATION_MAP.md](MADEIRA_LIFECYCLE_INTEGRATION_MAP.md), pinned to Madeira `fbad430410b4075192166172447c859714726de9`. Physical-device behavior remains unverified.
 - [x] Define a native PortDeck-to-Madeira integration boundary; see [MADEIRA_INTEGRATION_BOUNDARY.md](MADEIRA_INTEGRATION_BOUNDARY.md). This is an architecture contract only; runtime implementation and build/device validation remain outstanding.
 - [ ] Integrate PortDeck's game library with Madeira's game discovery and launch lifecycle.
-- [ ] Add a Madeira runtime manager and version/pin reporting.
+- [ ] Add a Madeira runtime manager and version/pin reporting. (Initial read-only bundle/version/pinned-revision reporting is implemented in the overlay; app compilation and runtime validation remain outstanding.)
 - [ ] Add installation and setup management for required runtime components.
 - [ ] Detect missing dependencies and report actionable setup requirements.
 - [ ] Add runtime initialization, readiness, shutdown, and failure handling.
