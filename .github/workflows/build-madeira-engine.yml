@@ -8,6 +8,14 @@ on:
     paths:
       - '.github/workflows/build-madeira-engine.yml'
       - 'docs/MADEIRA_PORTDECK_INTEGRATION.md'
+      - '.github/patches/madeira/**'
+  pull_request:
+    branches:
+      - integration/madeira-engine-foundation
+    paths:
+      - '.github/workflows/build-madeira-engine.yml'
+      - 'docs/MADEIRA_PORTDECK_INTEGRATION.md'
+      - '.github/patches/madeira/**'
 
 permissions:
   contents: read
@@ -35,6 +43,23 @@ jobs:
           path: Madeira
           submodules: recursive
           fetch-depth: 1
+
+      - name: Apply reviewed repository patches to pinned Madeira source
+        working-directory: Madeira
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          patches=("$GITHUB_WORKSPACE"/.github/patches/madeira/*.patch)
+          if (( ${#patches[@]} == 0 )); then
+            echo "No repository-maintained Madeira patches"
+          else
+            for patch in "${patches[@]}"; do
+              echo "Checking patch: $patch"
+              git apply --check "$patch"
+              git apply "$patch"
+            done
+          fi
 
       - name: Verify pinned source and submodules
         working-directory: Madeira
