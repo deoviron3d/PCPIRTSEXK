@@ -1,13 +1,13 @@
 diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 --- a/app/Madeira/Library.swift
 +++ b/app/Madeira/Library.swift
-@@ -176,3 +5 @@
+@@ -176,3 +5,5 @@
  struct LibraryEntry: Codable, Identifiable {
      var id = UUID()
 +    var portDeckID: UUID? = nil
 +    var portDeckMetadata: PortDeckImportedMetadata? = nil
      var title: String
-@@ -7024,5 +7025,366 @@
+@@ -7024,5 +7025,371 @@
  extension View {
      func smartPunctuationOff() -> some View {
          background(SmartPunctuationOff().frame(width: 0, height: 0))
