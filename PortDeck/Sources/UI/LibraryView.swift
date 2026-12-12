@@ -10,6 +10,7 @@ struct LibraryView: View {
     @State private var showManagement = false
     @State private var favoritesOnly = false
     @State private var selectedCategory = "All categories"
+    @State private var editingGame: GameEntry?
 
     private var categories: [String] {
         Array(Set(library.games.compactMap { $0.category?.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -52,6 +53,11 @@ struct LibraryView: View {
                             Button { open(game) } label: { row(game) }
                                 .buttonStyle(.plain)
                                 .swipeActions {
+                                    Button {
+                                        editingGame = game
+                                    } label: {
+                                        Label("Edit game details", systemImage: "pencil")
+                                    }
                                     Button(role: .destructive) {
                                         library.remove(id: game.id)
                                     } label: {
@@ -94,6 +100,9 @@ struct LibraryView: View {
                 }
             }
             .sheet(isPresented: $showAdd) { AddGameView() }
+            .sheet(item: $editingGame) { game in
+                GameMetadataEditor(game: game) { updated in library.update(updated) }
+            }
             .sheet(isPresented: $showManagement) { NavigationStack { ManagementView() }.environmentObject(library) }
             .alert("Library storage issue", isPresented: Binding(
                 get: { library.persistenceError != nil },
@@ -261,5 +270,93 @@ struct AddGameView: View {
         )
         library.add(entry)
         dismiss()
+    }
+}
+
+
+/// Edits user-maintained library metadata without changing runtime or bookmark configuration.
+struct GameMetadataEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    let game: GameEntry
+    let onSave: (GameEntry) -> Void
+
+    @State private var title: String
+    @State private var category: String
+    @State private var tags: String
+    @State private var developer: String
+    @State private var releaseYear: String
+    @State private var artworkReference: String
+    @State private var summary: String
+    @State private var isFavorite: Bool
+
+    init(game: GameEntry, onSave: @escaping (GameEntry) -> Void) {
+        self.game = game
+        self.onSave = onSave
+        _title = State(initialValue: game.title)
+        _category = State(initialValue: game.category ?? "")
+        _tags = State(initialValue: game.tags.joined(separator: ", "))
+        _developer = State(initialValue: game.developer ?? "")
+        _releaseYear = State(initialValue: game.releaseYear.map(String.init) ?? "")
+        _artworkReference = State(initialValue: game.artworkReference ?? "")
+        _summary = State(initialValue: game.summary ?? "")
+        _isFavorite = State(initialValue: game.isFavorite)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Game") {
+                    TextField("Title", text: $title)
+                    TextField("Category", text: $category)
+                    TextField("Developer / publisher", text: $developer)
+                    TextField("Release year", text: $releaseYear)
+                        .keyboardType(.numberPad)
+                    Toggle("Favorite", isOn: $isFavorite)
+                }
+                Section("Organization") {
+                    TextField("Tags, separated by commas", text: $tags, axis: .vertical)
+                        .lineLimit(2...4)
+                    TextField("Artwork reference (URL or local key)", text: $artworkReference)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+                Section("Description") {
+                    TextEditor(text: $summary)
+                        .frame(minHeight: 100)
+                }
+            }
+            .navigationTitle("Edit game details")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save() }
+                        .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+    }
+
+    private func save() {
+        var updated = game
+        updated.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        updated.category = cleaned(category)
+        updated.tags = Array(Set(tags.split(separator: ",").map {
+            String($0).trimmingCharacters(in: .whitespacesAndNewlines)
+        }.filter { !$0.isEmpty })).sorted()
+        updated.developer = cleaned(developer)
+        updated.releaseYear = Int(releaseYear.trimmingCharacters(in: .whitespacesAndNewlines))
+        updated.artworkReference = cleaned(artworkReference)
+        updated.summary = cleaned(summary)
+        updated.isFavorite = isFavorite
+        onSave(updated)
+        dismiss()
+    }
+
+    private func cleaned(_ value: String) -> String? {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 }
