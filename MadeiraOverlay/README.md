@@ -1,0 +1,47 @@
+# Madeira integration overlay
+
+This directory is the maintained PortDeck-side home for changes that must be applied
+to the pinned Madeira application source during its build. Madeira remains the native
+execution host; this overlay must not introduce a second Wine/FEX process, renderer,
+input manager, or competing game catalogue.
+
+## Upstream contract
+
+- Repository: https://github.com/willfaust/Madeira
+- Required revision: `fbad430410b4075192166172447c859714726de9`
+- Apply changes only after the build workflow checks out that exact revision and
+  initializes its submodules.
+- Never edit the ephemeral checkout without recording the corresponding patch here.
+
+## Patch policy
+
+1. Keep each integration change as a small, reviewable unified diff in this directory.
+2. Name patches with an ordered prefix and a short purpose, for example
+   `0001-portdeck-library-read-adapter.patch`.
+3. The engine workflow must verify the upstream HEAD before applying patches.
+4. Apply patches with `git apply --check` before `git apply`; fail the build on
+   revision mismatch or patch conflict.
+5. Add source-level/host tests for mapping and duplicate-reconciliation behavior.
+6. Do not add launch calls until the adapter is wired to Madeira's own
+   `LibraryModel` and launch orchestration. Never call Wine entry points directly.
+7. Keep PortDeck game UUIDs as external metadata identities. Store Madeira's
+   authoritative entry identifier separately; do not merge on display name alone.
+
+## First integration slice
+
+The first code change should be a read-only library snapshot and identity mapping
+inside Madeira's app target. It should expose only the minimum stable fields needed
+by PortDeck (Madeira entry ID, display title, executable/profile identity when
+available, and source path identity where safe). It must not mutate Madeira's
+library or start a game.
+
+Before implementing that slice, inspect the pinned upstream target membership and
+actual `LibraryModel` entry type. Do not guess type names or APIs from the
+architecture notes. The PortDeck standalone Xcode target cannot compile Madeira
+application types, so the bridge belongs in this overlay and is compiled by the
+Madeira app target.
+
+## Current state
+
+No patch is present yet. This directory establishes patch ownership and review
+rules only; it does not implement runtime integration or change the Madeira build.
