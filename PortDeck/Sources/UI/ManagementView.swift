@@ -12,6 +12,7 @@ struct ManagementView: View {
     @State private var shareURL: URL?
     @State private var backupToRestore: SaveBackup?
     @State private var backupToDelete: SaveBackup?
+    @State private var saveOperationInProgress = false
     @State private var errorMessage: String?
 
     private var selectedGame: GameEntry? { library.games.first(where: { $0.id == selectedGameID }) }
@@ -115,25 +116,62 @@ struct ManagementView: View {
                             ForEach(library.games) { game in Text(game.title).tag(Optional(game.id)) }
                         }
                         if let game = selectedGame {
-                            Button { createBackup(game) } label: { Label("Back up selected game folder", systemImage: "plus.square.on.square") }
+                            Button { createBackup(game) } label: {
+                                if saveOperationInProgress {
+                                    Label("Creating backup…", systemImage: "hourglass")
+                                } else {
+                                    Label("Back up selected game folder", systemImage: "plus.square.on.square")
+                                }
+                            }
+                            .disabled(saveOperationInProgress)
                         }
                         Text("Backups are full snapshots of the selected file or folder, not just an emulator's internal save slot. Ensure you have enough free storage.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
+                Section {
+                    HStack {
+                        Label("\(backups.backups.count) snapshots", systemImage: "externaldrive.fill")
+                        Spacer()
+                        Text(ByteCountFormatter.string(fromByteCount: backups.backups.reduce(Int64(0)) { $0 + $1.byteCount }, countStyle: .file))
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.subheadline)
+                    Picker("Show backups", selection: $selectedGameID) {
+                        Text("All games").tag(Optional<UUID>.none)
+                        ForEach(library.games) { game in Text(game.title).tag(Optional(game.id)) }
+                    }
+                    .pickerStyle(.menu)
+                } header: {
+                    Text("Backup storage")
+                }
                 Section("Available backups") {
                     let visible = backups.backups.filter { selectedGameID == nil || $0.gameID == selectedGameID }
-                    if visible.isEmpty { Text("No backups yet.").foregroundStyle(.secondary) }
+                    if visible.isEmpty { Text("No backups for this selection.").foregroundStyle(.secondary) }
                     ForEach(visible) { backup in
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(backup.sourceName).font(.headline)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(backup.sourceName).font(.headline)
+                                Spacer()
+                                if library.games.contains(where: { $0.id == backup.gameID }) {
+                                    Label("Linked", systemImage: "link")
+                                        .font(.caption2).foregroundStyle(.secondary)
+                                } else {
+                                    Label("Orphaned", systemImage: "exclamationmark.triangle")
+                                        .font(.caption2).foregroundStyle(.orange)
+                                }
+                            }
+                            if let owner = library.games.first(where: { $0.id == backup.gameID }) {
+                                Text(owner.title).font(.subheadline)
+                            }
                             Text("\(backup.createdAt.formatted(date: .abbreviated, time: .shortened)) · \(ByteCountFormatter.string(fromByteCount: backup.byteCount, countStyle: .file))")
                                 .font(.caption).foregroundStyle(.secondary)
                             HStack {
                                 Button("Restore") { backupToRestore = backup }
-                                    .disabled(!library.games.contains(where: { $0.id == backup.gameID }))
+                                    .disabled(saveOperationInProgress || !library.games.contains(where: { $0.id == backup.gameID }))
                                 Spacer()
                                 Button("Delete", role: .destructive) { backupToDelete = backup }
+                                    .disabled(saveOperationInProgress)
                             }
                             .font(.subheadline)
                         }
@@ -267,9 +305,16 @@ struct ManagementView: View {
     }
 
     private func createBackup(_ game: GameEntry) {
+        guard !saveOperationInProgress else { return }
+        saveOperationInProgress = true
         Task {
-            do { try await backups.createBackup(for: game); errorMessage = "Backup created successfully." }
-            catch { errorMessage = error.localizedDescription }
+            defer { saveOperationInProgress = false }
+            do {
+                try await backups.createBackup(for: game)
+                errorMessage = "Backup created successfully."
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
@@ -278,9 +323,16 @@ struct ManagementView: View {
             errorMessage = "The original library entry no longer exists."
             return
         }
+        guard !saveOperationInProgress else { return }
+        saveOperationInProgress = true
         Task {
-            do { try await backups.restore(backup, to: game); errorMessage = "Backup restored successfully." }
-            catch { errorMessage = error.localizedDescription }
+            defer { saveOperationInProgress = false }
+            do {
+                try await backups.restore(backup, to: game)
+                errorMessage = "Backup restored successfully."
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
