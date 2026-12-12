@@ -4,10 +4,15 @@ struct HUDView: View {
     @ObservedObject var perf: PerfMonitor
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 2) {
-            Text(String(format: "%.0f FPS  %.1f ms", perf.fps, perf.frameMS))
-            Text(String(format: "CPU %.0f%%  RAM %.2f GB", perf.cpuPercent, perf.ramMB / 1024))
-            Text(String(format: "Res %.2fx  Thermal %@", perf.renderScale, perf.thermal))
+        VStack(alignment: .trailing, spacing: 3) {
+            Text(perf.fps > 0
+                 ? String(format: "%.0f FPS  %.1f ms", perf.fps, perf.frameMS)
+                 : "FPS —  ·  frame time —")
+            Text(perf.cpuPercent > 0 || perf.ramMB > 0
+                 ? String(format: "CPU %@  RAM %@", perf.cpuPercent > 0 ? String(format: "%.0f%%", perf.cpuPercent) : "—",
+                          perf.ramMB > 0 ? ByteCountFormatter.string(fromByteCount: Int64(perf.ramMB * 1_048_576), countStyle: .memory) : "—")
+                 : "CPU / memory unavailable")
+            Text(String(format: "Scale %.2fx  ·  Thermal %@", perf.renderScale, perf.thermal))
         }
         .font(.system(size: 11, weight: .medium, design: .monospaced))
         .foregroundColor(.white)
