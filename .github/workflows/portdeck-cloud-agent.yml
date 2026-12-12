@@ -21,9 +21,10 @@ jobs:
       pull-requests: write
     env:
       TARGET_BRANCH: feature/native-madeira-vulkan-diagnostics
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
       - name: Require the free-tier Gemini API key
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         shell: bash
         run: |
           if [[ -z "${GEMINI_API_KEY}" ]]; then
@@ -58,6 +59,7 @@ jobs:
       - name: Implement one roadmap slice
         shell: bash
         env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AGENT_PROMPT: |
             You are the implementation agent for PortDeck in this repository.
             Read docs/MASTER_FEATURE_ROADMAP.md and docs/PROJECT_CONTEXT.md first.
