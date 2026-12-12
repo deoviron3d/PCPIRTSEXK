@@ -23,7 +23,7 @@ struct LibraryView: View {
         return library.games.filter { game in
             let matchesFavorite = !favoritesOnly || game.isFavorite
             let matchesCategory = selectedCategory == "All categories" || game.category == selectedCategory
-            let searchable = ([game.title, game.category ?? "", game.developer ?? ""] + game.tags)
+            let searchable = ([game.title, game.category ?? "", game.developer ?? "", game.summary ?? ""] + game.tags)
                 .joined(separator: " ")
             let matchesQuery = q.isEmpty || searchable.localizedCaseInsensitiveContains(q)
             return matchesFavorite && matchesCategory && matchesQuery
@@ -48,8 +48,21 @@ struct LibraryView: View {
                                 }
                             }
                         }
-                        Section("Games") {
-                        ForEach(visible) { game in
+                        Section {
+                            if visible.isEmpty {
+                                ContentUnavailableView {
+                                    Label("No matching games", systemImage: "magnifyingglass")
+                                } description: {
+                                    Text("Try a different search or clear the active filters.")
+                                } actions: {
+                                    Button("Clear search and filters") {
+                                        query = ""
+                                        favoritesOnly = false
+                                        selectedCategory = "All categories"
+                                    }
+                                }
+                            } else {
+                                ForEach(visible) { game in
                             Button { open(game) } label: { row(game) }
                                 .buttonStyle(.plain)
                                 .swipeActions {
@@ -84,7 +97,15 @@ struct LibraryView: View {
                                         Label("Delete", systemImage: "trash")
                                     }
                                 }
-                        }
+                                }
+                            }
+                        } header: {
+                            HStack {
+                                Text("Games")
+                                Spacer()
+                                Text("\(visible.count) of \(library.games.count)")
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
