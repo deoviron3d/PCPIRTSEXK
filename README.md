@@ -10,7 +10,7 @@
 [![Madeira engine build](https://github.com/deoviron3d/PCPIRTSEXK/actions/workflows/build-madeira-engine.yml/badge.svg?branch=integration/madeira-engine-foundation)](https://github.com/deoviron3d/PCPIRTSEXK/actions/workflows/build-madeira-engine.yml)
 [![Source sync](https://github.com/deoviron3d/PCPIRTSEXK/actions/workflows/extract-portdeck-source.yml/badge.svg?branch=integration/madeira-engine-foundation)](https://github.com/deoviron3d/PCPIRTSEXK/actions/workflows/extract-portdeck-source.yml)
 
-[Explore the source](PortDeck/) · [Builds & artifacts](https://github.com/deoviron3d/PCPIRTSEXK/actions) · [Roadmap](docs/ROADMAP.md) · [Integration notes](docs/MADEIRA_PORTDECK_INTEGRATION.md)
+[Explore the source](PortDeck/) · [Builds & artifacts](https://github.com/deoviron3d/PCPIRTSEXK/actions) · [Roadmap](docs/ROADMAP.md) · [Integration notes](docs/MADEIRA_PORTDECK_INTEGRATION.md) · [Native integration plan](docs/MADEIRA_NATIVE_INTEGRATION_PLAN.md)
 
 </div>
 
