@@ -3,6 +3,8 @@ name: Build PortDeck from ZIP
 on:
   workflow_dispatch:
   push:
+    branches:
+      - integration/madeira-engine-foundation
     paths:
       - 'PortDeck-0.4.zip'
       - '.github/workflows/cloud-build.yml'
@@ -36,34 +38,66 @@ jobs:
           set -euo pipefail
           test -s PortDeck-0.4.zip
           unzip -t PortDeck-0.4.zip
+          rm -rf unpacked
           python3 - <<'PY'
           from pathlib import Path, PurePosixPath
           from zipfile import ZipFile
-          import os, stat
+          import os
+          import shutil
+          import stat
 
           destination = Path("unpacked")
-          destination.mkdir(exist_ok=True)
+          destination.mkdir()
           with ZipFile("PortDeck-0.4.zip") as zf:
               members = zf.infolist()
               if not members:
                   raise SystemExit("Archive is empty")
+              if len(members) > 10000:
+                  raise SystemExit("Archive contains too many entries")
+              if sum(item.file_size for item in members) > 1_000_000_000:
+                  raise SystemExit("Archive expands beyond the 1 GB safety limit")
+
+              seen = set()
               for item in members:
-                  path = PurePosixPath(item.filename)
+                  path = PurePosixPath(item.filename.replace("\\", "/"))
                   mode = item.external_attr >> 16
                   if path.is_absolute() or ".." in path.parts or not path.parts:
                       raise SystemExit(f"Unsafe archive path: {item.filename!r}")
                   if stat.S_ISLNK(mode):
                       raise SystemExit(f"Symlink entry not allowed: {item.filename!r}")
-              zf.extractall(destination)
+                  normalized = str(path)
+                  if normalized in seen:
+                      raise SystemExit(f"Duplicate archive path: {item.filename!r}")
+                  seen.add(normalized)
+
+                  if "__MACOSX" in path.parts or path.name == ".DS_Store":
+                      continue
+
+                  target = destination.joinpath(*path.parts)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  if item.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      with zf.open(item) as source, target.open("wb") as output:
+                          shutil.copyfileobj(source, output)
 
           projects = list(destination.rglob("PortDeck.xcodeproj/project.pbxproj"))
           if len(projects) != 1:
-              raise SystemExit(f"Expected one PortDeck project, found {len(projects)}")
+              raise SystemExit(f"Expected exactly one PortDeck project, found {len(projects)}")
           project_dir = projects[0].parent.parent.resolve()
+          if not (project_dir / "Tools/validate_project.sh").is_file():
+              raise SystemExit("The extracted project is missing Tools/validate_project.sh")
           with open(os.environ["GITHUB_ENV"], "a") as env:
               env.write(f"PROJECT_DIR={project_dir}\n")
           print(f"Extracted project: {project_dir}")
           PY
+
+      - name: Verify extracted source mirror matches the ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d PortDeck
+          diff -qr "$PROJECT_DIR" "$GITHUB_WORKSPACE/PortDeck"
 
       - name: Validate project files and scripts
         shell: bash
