@@ -86,7 +86,7 @@ jobs:
               "OpenAI API usage is billed separately from a ChatGPT subscription.",
               "Failed run: " + process.env.RUN_URL,
               "The failure log was collected by the workflow. No code was changed."
-            ].join("\\n\\n");
+            ].join("\n\n");
             await github.rest.issues.create({
               owner: context.repo.owner,
               repo: context.repo.repo,
