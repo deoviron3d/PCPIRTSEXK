@@ -1,26 +1,15 @@
 name: Build Madeira engine IPA
 
 on:
+  # Expensive native engine builds are started only when explicitly requested.
   workflow_dispatch:
-  push:
-    branches:
-      - integration/madeira-engine-foundation
-    paths:
-      - '.github/workflows/build-madeira-engine.yml'
-      - 'docs/MADEIRA_PORTDECK_INTEGRATION.md'
-  pull_request:
-    branches:
-      - integration/madeira-engine-foundation
-    paths:
-      - '.github/workflows/build-madeira-engine.yml'
-      - 'docs/MADEIRA_PORTDECK_INTEGRATION.md'
 
 permissions:
   contents: read
 
 concurrency:
   group: madeira-engine-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-madeira:
