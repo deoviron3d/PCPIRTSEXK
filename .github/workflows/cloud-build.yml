@@ -12,9 +12,11 @@ on:
   pull_request:
     branches:
       - integration/madeira-engine-foundation
+    # Build PRs only after the source-packaging workflow has synchronized
+    # the ZIP. A workflow-file-only PR event can otherwise race packaging
+    # and test an older archive against newer editable sources.
     paths:
       - 'PortDeck-0.4.zip'
-      - '.github/workflows/cloud-build.yml'
 
 permissions:
   contents: read
