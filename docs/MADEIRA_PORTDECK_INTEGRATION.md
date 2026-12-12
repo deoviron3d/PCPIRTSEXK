@@ -14,12 +14,13 @@ PortDeck's existing C runtime adapter.
 
 ## Verified build status
 
-- **Madeira engine IPA:** GitHub Actions run [#16 completed successfully](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/48980169872).
-- **Artifact:** `Madeira-engine-IPA`, uploaded by the successful run. GitHub's artifact retention is temporary; download it from the run's **Artifacts** section.
-- **Archive verification:** The workflow confirmed the IPA exists, passed `unzip -t`, and contains an app `Info.plist` under `Payload/`.
-- **PortDeck ZIP extraction:** The [source synchronization workflow](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/48990123143) completed successfully, validated the ZIP, and populated the `PortDeck/` source mirror.
+- **Latest verified Madeira engine build:** [GitHub Actions run #48990171600](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/48990171600) completed successfully on `integration/madeira-engine-foundation`.
+- **Madeira build checks:** The run checked out the pinned Madeira source and recursive submodules, completed the i386 Windows runtime build, built the Madeira IPA, verified the IPA archive, and uploaded the `Madeira-engine-IPA` artifact. All reported job steps passed.
+- **PortDeck ZIP extraction and source sync:** [Run #48990123143](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/48990123143) completed successfully. Archive safety validation, project-structure confirmation, and the `PortDeck/` source-mirror commit all passed.
+- **Latest verified PortDeck build:** [Run #48990250142](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/48990250142) completed successfully. It passed ZIP extraction, ZIP/source-mirror equality, project validation, iPhone simulator tests, simulator app build, Appetize simulator packaging, iPhone app build, unsigned IPA verification, and upload of both simulator and unsigned IPA artifacts.
+- **Artifact availability:** The successful runs uploaded their named artifacts. GitHub artifact retention is temporary; use each run's **Artifacts** section while the artifacts remain available.
 
-These results verify CI packaging and extraction only. They do not prove that either app installs, launches, or runs a Windows game on a physical iPhone.
+These results verify CI build, archive packaging, extraction, and source-mirror synchronization. They do not prove signing, installation, launch, JIT operation, Vulkan/DXMT game rendering, or Windows-game compatibility on a physical iPhone.
 
 ## Engine source
 
