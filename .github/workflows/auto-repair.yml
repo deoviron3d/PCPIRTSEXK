@@ -119,9 +119,11 @@ jobs:
 
             For Madeira, inspect this repository's workflow and integration
             documentation. The build downloads the pinned upstream Madeira
-            repository separately, so do not pretend local PortDeck files change
-            that upstream source. Do not silently change the pinned upstream
-            commit, licenses, signing entitlements, or security permissions.
+            repository separately. If an upstream source fix is clearly justified,
+            create a minimal unified patch under .github/patches/madeira/ that
+            applies cleanly to the exact pinned source. Do not change the upstream
+            pin, licenses, signing entitlements, or security permissions. The
+            macOS workflow checks and applies these patches before building.
 
             Run every relevant local validation available on this Ubuntu runner.
             Do not claim an iOS/Xcode build passed if this runner cannot run it.
@@ -156,5 +158,6 @@ jobs:
           add-paths: |
             PortDeck-0.4.zip
             .github/workflows/
+            .github/patches/madeira/
             docs/
             .github/auto-repair/repair-report.md
