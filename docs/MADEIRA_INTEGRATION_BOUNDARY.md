@@ -31,7 +31,7 @@ Implement only after the target/source overlay is established. Keep the service 
 
 Conceptual operations:
 
-- `snapshot()` — return a read-only snapshot of Madeira build identity, runtime readiness, discovered games, active session, and last diagnostic summary.
+- `snapshot()` — return a read-only snapshot of Madeira build identity, runtime readiness, discovered games, active session, and last diagnostic summary. The current overlay now reports the running host bundle name/identifier, marketing version, build number, and pinned source revision; it does not claim JIT/game readiness.
 - `matchLibraryEntry(portDeckID:metadata:)` — associate a PortDeck UUID and user metadata with an existing Madeira library entry; must be idempotent and must not duplicate games.
 - `requestLaunch(madeiraEntryID:)` — ask Madeira's own library/session owner to launch a validated entry. Return a typed accepted/rejected result; no direct Wine invocation.
 - `observeSession()` — expose Madeira-owned states such as idle, preparing, running, stopping, and failed, plus a stable session identifier when available.
@@ -68,10 +68,11 @@ A PortDeck integration failure must not corrupt Madeira's own library/configurat
 1. Establish a maintained overlay/patch location that is applied to the pinned Madeira checkout by its build workflow; do not hand-edit an ephemeral checkout.
 2. Inspect upstream target membership and identify the smallest safe app target insertion points.
 3. Implement a read-only readiness/build/session snapshot first.
-4. Add stable game identity mapping and duplicate-safe library reconciliation. The initial mapping implementation is now present in the overlay; it still requires a successful overlay validation run and Madeira app compilation before it is compile-verified.
-5. Add launch requests only through Madeira's existing library/session owner.
-6. Add supported settings mapping and diagnostic-summary observation.
-7. Add focused unit/host checks, then run the Madeira build workflow.
-8. Validate install, readiness, game launch, session cleanup, and graphics presentation on supported physical hardware before making device claims.
+4. Add stable game identity mapping and duplicate-safe library reconciliation. The mapping implementation is present in the overlay and has passed patch-application validation; Madeira app compilation and persistence behavior remain unverified.
+5. Add runtime identity/version reporting. The overlay now reads the running app's bundle metadata and reports the pinned Madeira source revision. This is identity reporting only, not a runtime installation manager or JIT/game readiness check; it still requires Madeira app compilation.
+6. Add launch requests only through Madeira's existing library/session owner.
+7. Add supported settings mapping and diagnostic-summary observation.
+8. Add focused unit/host checks, then run the Madeira build workflow.
+9. Validate install, readiness, game launch, session cleanup, and graphics presentation on supported physical hardware before making device claims.
 
 **Acceptance for this architecture task:** ownership, contract, prohibited patterns, data rules, and implementation order are documented and linked from the master roadmap. Runtime integration remains a separate unchecked task.
