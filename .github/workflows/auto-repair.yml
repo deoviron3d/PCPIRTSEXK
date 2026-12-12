@@ -14,6 +14,7 @@ permissions:
   actions: read
   contents: write
   pull-requests: write
+  issues: write
 
 concurrency:
   group: auto-repair-${{ github.event.workflow_run.id }}
@@ -61,7 +62,40 @@ jobs:
           Path(".github/auto-repair/failure.log").write_text(metadata + log)
           PY
 
+      - name: Check whether the repair API key is configured
+        id: key
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [[ -n "$OPENAI_API_KEY" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Explain how to enable automatic repair
+        if: steps.key.outputs.enabled != 'true'
+        uses: actions/github-script@v7
+        env:
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        with:
+          script: |
+            const body = [
+              "The CI run failed, but automatic code repair is not enabled yet because the repository secret `OPENAI_API_KEY` is missing.",
+              "Add it under Settings → Secrets and variables → Actions → New repository secret, then name it exactly `OPENAI_API_KEY`.",
+              "OpenAI API usage is billed separately from a ChatGPT subscription.",
+              "Failed run: " + process.env.RUN_URL,
+              "The failure log was collected by the workflow. No code was changed."
+            ].join("\\n\\n");
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: "Automatic repair needs OPENAI_API_KEY",
+              body
+            });
+
       - name: Analyze failure and make a minimal repair
+        if: steps.key.outputs.enabled == 'true'
         id: codex
         uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114
         with:
@@ -102,6 +136,7 @@ jobs:
             no speculative source changes.
 
       - name: Create a repair pull request when changes exist
+        if: steps.key.outputs.enabled == 'true'
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ github.token }}
