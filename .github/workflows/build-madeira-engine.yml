@@ -130,6 +130,15 @@ jobs:
           rustc --version
           brew --version
 
+      - name: Run Vulkan, surface, and graphics-loader host checks
+        working-directory: Madeira
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tests/host/check-vulkan-opt-in.py
+          python3 tests/host/check-vulkan-surface.py
+          python3 tests/host/check-graphics-pin.py
+
       - name: Build Madeira IPA
         working-directory: Madeira
         env:
