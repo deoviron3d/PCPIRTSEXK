@@ -7,6 +7,7 @@ struct ManagementView: View {
     @StateObject private var backups = SaveBackupStore()
     @StateObject private var downloads = DownloadQueue()
     @State private var selectedGameID: UUID?
+    @State private var backupFilterGameID: UUID?
     @State private var showDownloadForm = false
     @State private var downloadFilter = "All"
     @State private var shareURL: URL?
@@ -137,7 +138,7 @@ struct ManagementView: View {
                             .foregroundStyle(.secondary)
                     }
                     .font(.subheadline)
-                    Picker("Show backups", selection: $selectedGameID) {
+                    Picker("Show backups", selection: $backupFilterGameID) {
                         Text("All games").tag(Optional<UUID>.none)
                         ForEach(library.games) { game in Text(game.title).tag(Optional(game.id)) }
                     }
@@ -146,7 +147,7 @@ struct ManagementView: View {
                     Text("Backup storage")
                 }
                 Section("Available backups") {
-                    let visible = backups.backups.filter { selectedGameID == nil || $0.gameID == selectedGameID }
+                    let visible = backups.backups.filter { backupFilterGameID == nil || $0.gameID == backupFilterGameID }
                     if visible.isEmpty { Text("No backups for this selection.").foregroundStyle(.secondary) }
                     ForEach(visible) { backup in
                         VStack(alignment: .leading, spacing: 6) {
