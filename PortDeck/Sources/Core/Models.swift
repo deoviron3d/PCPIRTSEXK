@@ -93,11 +93,20 @@ struct GameEntry: Codable, Identifiable, Equatable {
     var settings: GameSettings
     var addedAt: Date
     var lastPlayed: Date?
+    var isFavorite: Bool
+    var category: String?
+    var tags: [String]
+    var artworkReference: String?
+    var developer: String?
+    var releaseYear: Int?
+    var summary: String?
 
     init(id: UUID = UUID(), title: String, runtimeID: String, libraryName: String? = nil,
          bookmark: Data? = nil, exeName: String? = nil, handoffScheme: String? = nil,
          handoffAppName: String? = nil, settings: GameSettings = GameSettings(),
-         addedAt: Date = Date(), lastPlayed: Date? = nil) {
+         addedAt: Date = Date(), lastPlayed: Date? = nil, isFavorite: Bool = false,
+         category: String? = nil, tags: [String] = [], artworkReference: String? = nil,
+         developer: String? = nil, releaseYear: Int? = nil, summary: String? = nil) {
         self.id = id
         self.title = title
         self.runtimeID = runtimeID
@@ -109,11 +118,19 @@ struct GameEntry: Codable, Identifiable, Equatable {
         self.settings = settings
         self.addedAt = addedAt
         self.lastPlayed = lastPlayed
+        self.isFavorite = isFavorite
+        self.category = category?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true ? nil : category?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.tags = Array(Set(tags.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })).sorted()
+        self.artworkReference = artworkReference
+        self.developer = developer
+        self.releaseYear = releaseYear
+        self.summary = summary
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, title, runtimeID, libraryName, bookmark, exeName, handoffScheme
         case handoffAppName, settings, addedAt, lastPlayed
+        case isFavorite, category, tags, artworkReference, developer, releaseYear, summary
     }
 
     init(from decoder: Decoder) throws {
@@ -129,6 +146,13 @@ struct GameEntry: Codable, Identifiable, Equatable {
         settings = try values.decodeIfPresent(GameSettings.self, forKey: .settings) ?? GameSettings()
         addedAt = try values.decodeIfPresent(Date.self, forKey: .addedAt) ?? Date()
         lastPlayed = try values.decodeIfPresent(Date.self, forKey: .lastPlayed)
+        isFavorite = try values.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
+        category = try values.decodeIfPresent(String.self, forKey: .category)
+        tags = try values.decodeIfPresent([String].self, forKey: .tags) ?? []
+        artworkReference = try values.decodeIfPresent(String.self, forKey: .artworkReference)
+        developer = try values.decodeIfPresent(String.self, forKey: .developer)
+        releaseYear = try values.decodeIfPresent(Int.self, forKey: .releaseYear)
+        summary = try values.decodeIfPresent(String.self, forKey: .summary)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -144,6 +168,13 @@ struct GameEntry: Codable, Identifiable, Equatable {
         try values.encode(settings, forKey: .settings)
         try values.encode(addedAt, forKey: .addedAt)
         try values.encodeIfPresent(lastPlayed, forKey: .lastPlayed)
+        try values.encode(isFavorite, forKey: .isFavorite)
+        try values.encodeIfPresent(category, forKey: .category)
+        try values.encode(tags, forKey: .tags)
+        try values.encodeIfPresent(artworkReference, forKey: .artworkReference)
+        try values.encodeIfPresent(developer, forKey: .developer)
+        try values.encodeIfPresent(releaseYear, forKey: .releaseYear)
+        try values.encodeIfPresent(summary, forKey: .summary)
     }
 
     func resolveURL() -> URL? { resolveBookmark()?.url }

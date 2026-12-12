@@ -189,6 +189,43 @@ final class PortDeckTests: XCTestCase {
         XCTAssertEqual(FrameRateCap.allCases.map(\.title), ["Auto", "30", "60", "120"])
     }
 
+    func testLegacyGameEntryDecodesNewLibraryFieldsToSafeDefaults() throws {
+        let legacy = """
+        {"title":"Legacy Game","runtimeID":"madeira"}
+        """
+        let game = try JSONDecoder().decode(GameEntry.self, from: Data(legacy.utf8))
+        XCTAssertFalse(game.isFavorite)
+        XCTAssertNil(game.category)
+        XCTAssertTrue(game.tags.isEmpty)
+        XCTAssertNil(game.artworkReference)
+        XCTAssertNil(game.developer)
+        XCTAssertNil(game.releaseYear)
+        XCTAssertNil(game.summary)
+    }
+
+    func testGameLibraryMetadataRoundTripsAndNormalizesTags() throws {
+        let game = GameEntry(
+            title: "Example",
+            runtimeID: "madeira",
+            isFavorite: true,
+            category: "RPG",
+            tags: [" story ", "", "action", "story"],
+            artworkReference: "local-artwork/example",
+            developer: "Example Studio",
+            releaseYear: 2024,
+            summary: "A test game."
+        )
+        let data = try JSONEncoder().encode(game)
+        let decoded = try JSONDecoder().decode(GameEntry.self, from: data)
+        XCTAssertTrue(decoded.isFavorite)
+        XCTAssertEqual(decoded.category, "RPG")
+        XCTAssertEqual(decoded.tags, ["action", "story"])
+        XCTAssertEqual(decoded.artworkReference, "local-artwork/example")
+        XCTAssertEqual(decoded.developer, "Example Studio")
+        XCTAssertEqual(decoded.releaseYear, 2024)
+        XCTAssertEqual(decoded.summary, "A test game.")
+    }
+
     func testWindowsHandoffProfilesAreRegisteredAndNotEmbeddable() {
         for id in ["madeira", "porthole", "iridium", "playport"] {
             let descriptor = RuntimeRegistry.descriptor(for: id)
