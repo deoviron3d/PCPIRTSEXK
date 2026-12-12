@@ -3,7 +3,7 @@ name: PortDeck cloud coding agent
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 22 * * *"
+    - cron: "30 23 * * *"
 
 permissions:
   contents: read
