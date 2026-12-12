@@ -8,14 +8,12 @@ on:
     paths:
       - '.github/workflows/build-madeira-engine.yml'
       - 'docs/MADEIRA_PORTDECK_INTEGRATION.md'
-      - '.github/patches/madeira/**'
   pull_request:
     branches:
       - integration/madeira-engine-foundation
     paths:
       - '.github/workflows/build-madeira-engine.yml'
       - 'docs/MADEIRA_PORTDECK_INTEGRATION.md'
-      - '.github/patches/madeira/**'
 
 permissions:
   contents: read
@@ -26,11 +24,8 @@ concurrency:
 
 jobs:
   build-madeira:
-    # Madeira requires macOS, Xcode, Homebrew and Rust. Its first clean build
-    # compiles large native dependencies and may take several hours.
     runs-on: macos-latest
     timeout-minutes: 360
-
     steps:
       - name: Check out PortDeck integration branch
         uses: actions/checkout@v4
@@ -44,22 +39,28 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
-      - name: Apply reviewed repository patches to pinned Madeira source
+      - name: Remove incompatible Metal shader rewrite
         working-directory: Madeira
         shell: bash
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          patches=("$GITHUB_WORKSPACE"/.github/patches/madeira/*.patch)
-          if (( ${#patches[@]} == 0 )); then
-            echo "No repository-maintained Madeira patches"
-          else
-            for patch in "${patches[@]}"; do
-              echo "Checking patch: $patch"
-              git apply --check "$patch"
-              git apply "$patch"
-            done
-          fi
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("tools/build/build-shader-headers.sh")
+          source = path.read_text()
+          start = "# Metal toolchain 32023 (Xcode 27) gave __metal_atomic_fetch_add_explicit a fifth"
+          end = "for name in \"\$\{SHADERS\[@\]\}\"; do"
+          if start not in source:
+              raise SystemExit("Expected upstream Metal rewrite block was not found; refusing an unsafe edit")
+          if source.count(start) != 1 or source.count(end) != 1:
+              raise SystemExit("Expected exactly one shader rewrite block and loop; refusing an unsafe edit")
+          before, remainder = source.split(start, 1)
+          _, after = remainder.split(end, 1)
+          path.write_text(before + end + after)
+          PY
+          bash -n tools/build/build-shader-headers.sh
+          ! grep -q '__METAL_MEMORY_FLAGS_NONE__' tools/build/build-shader-headers.sh
 
       - name: Verify pinned source and submodules
         working-directory: Madeira
