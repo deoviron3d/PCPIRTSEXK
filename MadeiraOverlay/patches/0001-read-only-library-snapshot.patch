@@ -1,7 +1,7 @@
 diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 --- a/app/Madeira/Library.swift
 +++ b/app/Madeira/Library.swift
-@@ -6838,5 +6838,33 @@
+@@ -6838,5 +6838,34 @@
  extension View {
      func smartPunctuationOff() -> some View {
          background(SmartPunctuationOff().frame(width: 0, height: 0))
