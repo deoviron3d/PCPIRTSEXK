@@ -20,7 +20,7 @@ Active engineering work currently lives on **[integration/madeira-engine-foundat
 
 ## Project status
 
-- <badge>Build verified</badge> Madeira engine IPA compiled and its archive was verified in [GitHub Actions run #16](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/48980169872).
+- **Madeira engine build verified:** the IPA compiled and its archive was checked in [GitHub Actions run #16](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/48980169872).
 - PortDeck ZIP extraction and source synchronization completed successfully.
 - PortDeck/Madeira UI integration is not yet complete.
 - Device signing, installation, physical-device launch, and Windows-game testing are not yet verified.
