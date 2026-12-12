@@ -140,3 +140,15 @@ After each meaningful task, append or summarize:
 - [Madeira integration notes](MADEIRA_PORTDECK_INTEGRATION.md)
 - [Native Madeira integration plan](MADEIRA_NATIVE_INTEGRATION_PLAN.md)
 - [GitHub Actions](https://github.com/deoviron3d/PCPIRTSEXK/actions)
+
+
+## Madeira CI build-efficiency checkpoint
+
+- The Madeira engine workflow is now manual-dispatch only. PortDeck app/UI, library, documentation, and integration-layer commits no longer automatically start the full native engine build.
+- The workflow concurrency group no longer cancels an active Madeira build when a newer request arrives. GitHub allows one active and one pending run in this group; repeated manual requests can replace the pending run, but do not interrupt the active build.
+- The workflow restores build products keyed by macOS version, Xcode version, pinned Madeira commit, workflow patch-set hash, and run ID. The restore prefix reuses a compatible prior cache.
+- Cached paths include toolchains, selected native build intermediates, app runtime outputs, Xcode derived data, and Madeira's `.runtime-cache`.
+- `MADEIRA_RUNTIME_REUSE=1` enables Madeira's upstream runtime-component cache path. Its manifests validate source/SDK keys and SHA-256 checksums before staging cached runtime files; a mismatch falls back to rebuilding that component.
+- This is a safe incremental-build optimization, not a guarantee that every build will be short. First run after cache introduction is cold; cache size/eviction and upstream build-script behavior affect savings.
+- No engine build was triggered by this workflow change. Validate the new cache-hit behavior on the next manually dispatched Madeira build and compare cache hit/miss plus elapsed build steps.
+- Workflow change commit: `8d7ac1126ab4070a0c802f8622c188038eca2530`.
