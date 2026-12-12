@@ -1,6 +1,6 @@
 # PortDeck–Madeira native integration boundary
 
-> Architecture decision for the pinned Madeira revision. This document defines ownership and the seam for future implementation; it does not claim that the apps have been merged, that a launch bridge exists, or that device behavior has been tested.
+> Architecture decision for the pinned Madeira revision. This document defines ownership and the integration seam. The overlay contains a launch-request bridge and has passed patch-application validation; the apps have not been merged, Madeira compilation/runtime behavior is unverified, and no physical-device behavior has been tested.
 
 ## Decision
 
@@ -70,7 +70,7 @@ A PortDeck integration failure must not corrupt Madeira's own library/configurat
 3. Implement a read-only readiness/build/session snapshot first.
 4. Add stable game identity mapping and duplicate-safe library reconciliation. The mapping implementation is present in the overlay and has passed patch-application validation; Madeira app compilation and persistence behavior remain unverified.
 5. Add runtime identity/version reporting. The overlay now reads the running app's bundle metadata and reports the pinned Madeira source revision. This is identity reporting only, not a runtime installation manager or JIT/game readiness check; it still requires Madeira app compilation.
-6. Route explicit PortDeck game launch requests into Madeira's existing `launchLibraryEntry(_:)` path. The overlay now contains this bridge; patch application validation and app compilation are pending.
+6. Route explicit PortDeck game launch requests into Madeira's existing `launchLibraryEntry(_:)` path. The overlay contains this bridge and patch-application validation passed (Actions run [49024479587](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/49024479587)); app compilation and runtime behavior are pending.
 7. Add supported settings mapping and diagnostic-summary observation.
 8. Add focused unit/host checks, then run the Madeira build workflow.
 9. Validate install, readiness, game launch, session cleanup, and graphics presentation on supported physical hardware before making device claims.
