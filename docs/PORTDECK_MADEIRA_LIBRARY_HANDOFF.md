@@ -1,6 +1,6 @@
 # PortDeck–Madeira library handoff contract
 
-Status: PortDeck version 1 JSON export is implemented and its Xcode simulator tests/build passed. Madeira now has an overlay implementation for bounded JSON validation, an import review screen, explicit one-to-one game selection, conflict checks, and a single-snapshot UUID association write. Overlay application validation is running; Madeira compilation, dedicated importer unit tests, and physical-device handoff remain outstanding.
+Status: PortDeck version 1 JSON export is implemented and its Xcode simulator tests/build passed. Madeira now has an overlay implementation for bounded JSON validation, an import review screen, explicit one-to-one game selection, conflict checks, and a single-snapshot UUID association write. Overlay application validation passed at commit `11a78f2f66205f2fe6947b6eb35172c9d70ae596` (Actions run [49027919998](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/49027919998)); the latest validation after a small decoder error-classification fix is running. Madeira compilation, dedicated importer unit tests, and physical-device handoff remain outstanding.
 
 ## Why a handoff is required
 
