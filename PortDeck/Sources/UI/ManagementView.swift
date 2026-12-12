@@ -278,23 +278,53 @@ private struct CompatibilityEditor: View {
     @State private var status: CompatibilityStatus = .untested
     @State private var notes = ""
     @State private var runtimeVersion = ""
+    @State private var gameBuild = ""
+    @State private var deviceModel = ""
+    @State private var osVersion = ""
+    @State private var graphicsBackend = ""
+    @State private var settingsSummary = ""
     @State private var loaded = false
+    @State private var savedMessage: String?
 
     var body: some View {
         Form {
-            Section("Result") {
+            Section("Observed result") {
                 Picker("Status", selection: $status) {
                     ForEach(CompatibilityStatus.allCases) { Text($0.title).tag($0) }
                 }
                 TextField("Runtime / core version", text: $runtimeVersion)
+                TextField("Game build / version", text: $gameBuild)
             }
-            Section("Notes") {
+            Section("Test environment") {
+                TextField("Device model", text: $deviceModel)
+                TextField("iOS version", text: $osVersion)
+                TextField("Graphics backend", text: $graphicsBackend)
+                TextField("Relevant settings", text: $settingsSummary, axis: .vertical)
+                    .lineLimit(2...4)
+                Text("Record the exact environment used. Leave unknown values blank; do not infer compatibility from another device or configuration.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Evidence and notes") {
                 TextEditor(text: $notes).frame(minHeight: 120)
+                if let savedMessage {
+                    Label(savedMessage, systemImage: "checkmark.circle")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
             }
             Section {
-                Button("Save compatibility result") {
-                    store.update(CompatibilityRecord(gameID: game.id, status: status, notes: notes, runtimeVersion: runtimeVersion))
+                Button("Save compatibility evidence") {
+                    let existing = store.record(for: game.id)
+                    store.update(CompatibilityRecord(
+                        id: existing.id, gameID: game.id, status: status, notes: notes,
+                        runtimeVersion: runtimeVersion,
+                        gameBuild: cleaned(gameBuild), deviceModel: cleaned(deviceModel),
+                        osVersion: cleaned(osVersion), graphicsBackend: cleaned(graphicsBackend),
+                        settingsSummary: cleaned(settingsSummary)
+                    ))
+                    savedMessage = "Evidence saved · " + Date.now.formatted(date: .abbreviated, time: .shortened)
                 }
+            } footer: {
+                Text("Status is a manual report, not an automatic guarantee that the game works.")
             }
         }
         .navigationTitle(game.title)
@@ -304,8 +334,18 @@ private struct CompatibilityEditor: View {
             status = record.status
             notes = record.notes
             runtimeVersion = record.runtimeVersion
+            gameBuild = record.gameBuild ?? ""
+            deviceModel = record.deviceModel ?? ""
+            osVersion = record.osVersion ?? ""
+            graphicsBackend = record.graphicsBackend ?? ""
+            settingsSummary = record.settingsSummary ?? ""
             loaded = true
         }
+    }
+
+    private func cleaned(_ value: String) -> String? {
+        let result = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return result.isEmpty ? nil : result
     }
 }
 
