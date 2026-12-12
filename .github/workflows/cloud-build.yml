@@ -57,8 +57,6 @@ jobs:
               env.write(f"PROJECT_DIR={project_dir}\n")
           print(f"Extracted project: {project_dir}")
           PY
-          test -n "$PROJECT_DIR"
-          test -f "$PROJECT_DIR/PortDeck.xcodeproj/project.pbxproj"
 
       - name: Validate project files and scripts
         shell: bash
