@@ -124,3 +124,28 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 +        )
 +    }
 +}
++
++enum PortDeckMadeiraLaunchRequestResult: Equatable {
++    case submittedToMadeira
++    case gameNotAssociated
++    case entryUnavailable
++    case launchBridgeUnavailable
++}
++
++@MainActor
++extension PortDeckMadeiraLibraryAdapter {
++    /// Installed by ContentView so all requests enter Madeira's existing
++    /// launchLibraryEntry/startLibraryEntry orchestration.
++    static var launchHandler: ((UUID) -> Bool)?
++
++    /// Submits a mapped game to Madeira's launch flow. "Submitted" means the
++    /// request was handed to Madeira; JIT/preflight/session success is reported
++    /// by Madeira's own UI and session lifecycle, not inferred here.
++    static func requestLaunch(portDeckID: UUID) -> PortDeckMadeiraLaunchRequestResult {
++        guard let entry = LibraryModel.shared.entries.first(where: { $0.portDeckID == portDeckID }) else {
++            return .gameNotAssociated
++        }
++        guard let launchHandler = launchHandler else { return .launchBridgeUnavailable }
++        return launchHandler(entry.id) ? .submittedToMadeira : .entryUnavailable
++    }
++}
