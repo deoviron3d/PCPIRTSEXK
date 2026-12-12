@@ -75,14 +75,32 @@ struct ManagementView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(game.title)
-                            Text(compatibility.record(for: game.id).status.title)
+                            let record = compatibility.record(for: game.id)
+                            Text(record.status.title)
                                 .font(.caption).foregroundStyle(.secondary)
+                            Text(compatibilityEvidenceSummary(record))
+                                .font(.caption2).foregroundStyle(.tertiary)
+                            Text("Updated " + record.updatedAt.formatted(date: .abbreviated, time: .shortened))
+                                .font(.caption2).foregroundStyle(.tertiary)
                         }
                     }
                 }
             }
             .navigationTitle("Compatibility")
         }
+    }
+
+    private func compatibilityEvidenceSummary(_ record: CompatibilityRecord) -> String {
+        let values = [
+            record.deviceModel,
+            record.osVersion.map { "iOS " + $0 },
+            record.runtimeVersion,
+            record.graphicsBackend
+        ].compactMap { value -> String? in
+            guard let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return value
+        }
+        return values.isEmpty ? "No environment details recorded" : values.joined(separator: " · ")
     }
 
     private var savesTab: some View {
