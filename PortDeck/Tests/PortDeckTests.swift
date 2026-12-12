@@ -33,6 +33,15 @@ final class PortDeckTests: XCTestCase {
         XCTAssertEqual(incomplete.runtimeID, "unconfigured")
     }
 
+    func testDecodedLibraryMetadataIsNormalized() throws {
+        let json = """
+        {"title":"Metadata Game","runtimeID":"madeira","category":"  RPG  ","tags":[" story ","","action","story"]}
+        """
+        let game = try JSONDecoder().decode(GameEntry.self, from: Data(json.utf8))
+        XCTAssertEqual(game.category, "RPG")
+        XCTAssertEqual(game.tags, ["action", "story"])
+    }
+
     func testTouchLayoutHasUniqueIDsAndNormalizedCoordinates() {
         let layout = TouchLayout.standard
         let ids = layout.elements.map(\.id)
