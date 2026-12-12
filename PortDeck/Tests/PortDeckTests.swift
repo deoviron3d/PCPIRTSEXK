@@ -3,6 +3,62 @@ import Foundation
 @testable import PortDeck
 
 final class PortDeckTests: XCTestCase {
+    func testMadeiraLibraryExportPreservesStableIDsAndOnlyPortableMetadata() throws {
+        let firstID = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+        let secondID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+        let game = GameEntry(
+            id: firstID,
+            title: "Exported Game",
+            runtimeID: "madeira",
+            libraryName: "PrivateCore",
+            bookmark: Data([1, 2, 3]),
+            exeName: "private.exe",
+            handoffScheme: "private-scheme",
+            handoffAppName: "Private App",
+            addedAt: Date(timeIntervalSince1970: 1_765_000_000),
+            lastPlayed: nil,
+            isFavorite: true,
+            category: "RPG",
+            tags: ["story"],
+            artworkReference: "https://example.com/art.png",
+            developer: "Studio",
+            releaseYear: 2024,
+            summary: "Portable summary"
+        )
+        let other = GameEntry(id: secondID, title: "Second", runtimeID: "demo")
+        let fixedDate = Date(timeIntervalSince1970: 1_765_000_100)
+
+        let export = MadeiraLibraryExport(games: [game, other], createdAt: fixedDate)
+        let data = try export.encodedData()
+        let decoded = try JSONDecoder().decode(MadeiraLibraryExport.self, from: data)
+
+        XCTAssertEqual(decoded.format, "com.portdeck.library-export")
+        XCTAssertEqual(decoded.formatVersion, 1)
+        XCTAssertTrue(decoded.createdAt.hasSuffix("Z"))
+        XCTAssertEqual(decoded.games.map(\.portDeckID), [secondID, firstID])
+        let exportedGame = try XCTUnwrap(decoded.games.first(where: { $0.portDeckID == firstID }))
+        XCTAssertEqual(exportedGame.title, "Exported Game")
+        XCTAssertEqual(exportedGame.category, "RPG")
+        XCTAssertEqual(exportedGame.tags, ["story"])
+        XCTAssertEqual(exportedGame.developer, "Studio")
+        XCTAssertEqual(exportedGame.releaseYear, 2024)
+        XCTAssertEqual(exportedGame.summary, "Portable summary")
+        XCTAssertTrue(exportedGame.isFavorite)
+        XCTAssertNil(exportedGame.lastPlayed)
+
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let records = try XCTUnwrap(object["games"] as? [[String: Any]])
+        let record = try XCTUnwrap(records.first(where: { ($0["portDeckID"] as? String) == firstID.uuidString }))
+        XCTAssertNotNil(record["lastPlayed"] as? NSNull)
+        XCTAssertNil(record["runtimeID"])
+        XCTAssertNil(record["libraryName"])
+        XCTAssertNil(record["bookmark"])
+        XCTAssertNil(record["exeName"])
+        XCTAssertNil(record["handoffScheme"])
+        XCTAssertNil(record["handoffAppName"])
+        XCTAssertNil(record["settings"])
+    }
+
     func testGameSettingsDecodeUsesSafeDefaults() throws {
         let settings = try JSONDecoder().decode(GameSettings.self, from: Data("{}".utf8))
         XCTAssertEqual(settings.displayMode, .fit)
