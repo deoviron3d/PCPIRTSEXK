@@ -163,3 +163,12 @@ After each meaningful task, append or summarize:
 - The two remaining workflows have separate responsibilities: `cloud-build.yml` validates/builds/packages PortDeck from the canonical ZIP; `extract-portdeck-source.yml` synchronizes the browsable source mirror. They are not duplicate Madeira builds and were retained.
 - At verification time, three already-created Madeira runs remained active/queued: `48993937915` (pending PR run), `48993435530` (running PR run), and `48990171600` (running integration push run). The available GitHub connection exposes run/job reads and reruns but no cancel-run action, so these existing runs could not be cancelled from this session. No further Madeira runs should be auto-created by ordinary source/docs/PR changes.
 - Workflow commits: feature branch `76bc045f310018cbdd79cc87ba8dc6093e4c84f2`; integration branch `c8fa062225394365890fe491f13da3be43dc161e`.
+
+## Parallel PortDeck product-side track
+
+- User requested parallel work on library organization, downloads/installation UI, artwork/metadata, favorites/search/filters, controller layout editor, save management, performance dashboard, navigation/appearance, and compatibility reporting.
+- Scope and staged acceptance criteria: [`docs/PORTDECK_PRODUCT_TRACK.md`](docs/PORTDECK_PRODUCT_TRACK.md).
+- This is an app-side workstream and should not trigger Madeira engine rebuilds for UI/data-model-only changes.
+- Source inspection found existing foundations in `LibraryView.swift`, `Models.swift`, `LibraryStore.swift`, `ManagementView.swift`, `TouchLayout.swift`, and `PerfMonitor.swift`; these are partial foundations, not proof that the requested features are complete.
+- Canonical source rule remains mandatory: `PortDeck-0.4.zip` is authoritative and `PortDeck/` is generated. Do not implement mirror-only changes. The next implementation step is to gain editable access to the canonical ZIP, confirm its contents match the inspected mirror, then implement the first small library-model/UI slice and test backward-compatible persistence.
+- No product feature is newly marked complete and no Madeira engine build was started for this track.
