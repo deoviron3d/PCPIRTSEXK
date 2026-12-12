@@ -43,8 +43,8 @@ jobs:
             # Build PRs from the exact source revision under review rather
             # than a ZIP that may not yet have been synchronized.
             rm -f "$RUNNER_TEMP/PortDeck-0.4.zip"
-            zip -qry "$RUNNER_TEMP/PortDeck-0.4.zip" PortDeck \\
-              -x 'PortDeck/.DS_Store' 'PortDeck/**/.DS_Store' \\
+            zip -qry "$RUNNER_TEMP/PortDeck-0.4.zip" PortDeck \
+              -x 'PortDeck/.DS_Store' 'PortDeck/**/.DS_Store' \
                  'PortDeck/__MACOSX/*' 'PortDeck/**/__MACOSX/*'
             cp "$RUNNER_TEMP/PortDeck-0.4.zip" PortDeck-0.4.zip
           fi
