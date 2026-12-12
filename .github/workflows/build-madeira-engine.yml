@@ -1,0 +1,68 @@
+name: Build Madeira engine IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - integration/madeira-engine-foundation
+    paths:
+      - '.github/workflows/build-madeira-engine.yml'
+      - 'docs/MADEIRA_PORTDECK_INTEGRATION.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: madeira-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-madeira:
+    # Madeira requires macOS, Xcode, Homebrew and Rust. Its first clean build
+    # compiles large native dependencies and may take several hours.
+    runs-on: macos-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Check out PortDeck integration branch
+        uses: actions/checkout@v4
+
+      - name: Check out pinned Madeira source and submodules
+        uses: actions/checkout@v4
+        with:
+          repository: willfaust/Madeira
+          ref: fbad430410b4075192166172447c859714726de9
+          path: Madeira
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Verify pinned source and submodules
+        working-directory: Madeira
+        run: |
+          test "$(git rev-parse HEAD)" = "fbad430410b4075192166172447c859714726de9"
+          git submodule status --recursive
+          test -x tools/build-ipa.sh || chmod +x tools/build-ipa.sh
+          xcodebuild -version
+          rustc --version
+          brew --version
+
+      - name: Build Madeira IPA
+        working-directory: Madeira
+        env:
+          JOBS: 4
+        run: ./tools/build-ipa.sh
+
+      - name: Verify IPA package
+        working-directory: Madeira
+        run: |
+          test -s dist/Madeira.ipa
+          unzip -t dist/Madeira.ipa
+          unzip -l dist/Madeira.ipa | grep -E 'Payload/[^/]+\.app/Info.plist'
+
+      - name: Upload Madeira engine IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Madeira-engine-IPA
+          path: Madeira/dist/Madeira.ipa
+          if-no-files-found: error
+          retention-days: 7
