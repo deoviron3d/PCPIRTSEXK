@@ -16,7 +16,7 @@ Use a provider key with an appropriate free quota. Google may change free-tier a
 
 ## What each run does
 
-- Runs on GitHub-hosted Ubuntu, once daily at 22:00 UTC, or manually.
+- Runs on GitHub-hosted Ubuntu, once daily at 23:30 UTC, or manually.
 - Reads the master roadmap and selects one small slice from the first unfinished Phase 1 item.
 - Uses a dedicated automation branch based on `feature/native-madeira-vulkan-diagnostics`.
 - Runs narrow checks, checks the diff, and opens a **draft pull request** when it has changes.
