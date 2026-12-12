@@ -198,3 +198,33 @@ struct GameEntry: Codable, Identifiable, Equatable {
         return (url, stale)
     }
 }
+
+/// Shared, deterministic library filtering and ordering. Kept outside SwiftUI so the
+/// same rules can be exercised by unit tests and reused by other library surfaces.
+enum GameLibraryQuery {
+    static func apply(
+        to games: [GameEntry],
+        searchText: String = "",
+        favoritesOnly: Bool = false,
+        category: String? = nil
+    ) -> [GameEntry] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return games.filter { game in
+            guard !favoritesOnly || game.isFavorite else { return false }
+            guard category == nil || game.category == category else { return false }
+            let searchableFields = [
+                game.title, game.category ?? "", game.developer ?? "",
+                game.summary ?? "", game.runtimeID
+            ] + game.tags
+            let searchableText = searchableFields.joined(separator: " ")
+            return query.isEmpty || searchableText.localizedCaseInsensitiveContains(query)
+        }.sorted { lhs, rhs in
+            let lhsActivity = lhs.lastPlayed ?? lhs.addedAt
+            let rhsActivity = rhs.lastPlayed ?? rhs.addedAt
+            if lhsActivity != rhsActivity { return lhsActivity > rhsActivity }
+            let titleOrder = lhs.title.localizedStandardCompare(rhs.title)
+            if titleOrder != .orderedSame { return titleOrder == .orderedAscending }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }
+    }
+}
