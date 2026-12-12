@@ -1,0 +1,152 @@
+name: Build Madeira engine IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - integration/madeira-engine-foundation
+    paths:
+      - '.github/workflows/build-madeira-engine.yml'
+      - 'docs/MADEIRA_PORTDECK_INTEGRATION.md'
+  pull_request:
+    branches:
+      - integration/madeira-engine-foundation
+    paths:
+      - '.github/workflows/build-madeira-engine.yml'
+      - 'docs/MADEIRA_PORTDECK_INTEGRATION.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: madeira-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-madeira:
+    runs-on: macos-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out PortDeck integration branch
+        uses: actions/checkout@v4
+
+      - name: Check out pinned Madeira source and submodules
+        uses: actions/checkout@v4
+        with:
+          repository: willfaust/Madeira
+          ref: fbad430410b4075192166172447c859714726de9
+          path: Madeira
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Remove incompatible Metal shader rewrite
+        working-directory: Madeira
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("tools/build/build-shader-headers.sh")
+          source = path.read_text()
+          start = "# Metal toolchain 32023 (Xcode 27) gave __metal_atomic_fetch_add_explicit a fifth"
+          end = 'for name in "${SHADERS[@]}"; do'
+          if start not in source:
+              raise SystemExit("Expected upstream Metal rewrite block was not found; refusing an unsafe edit")
+          if source.count(start) != 1 or source.count(end) != 1:
+              raise SystemExit("Expected exactly one shader rewrite block and loop; refusing an unsafe edit")
+          before, remainder = source.split(start, 1)
+          _, after = remainder.split(end, 1)
+          path.write_text(before + end + after)
+          PY
+          bash -n tools/build/build-shader-headers.sh
+          ! grep -q '__METAL_MEMORY_FLAGS_NONE__' tools/build/build-shader-headers.sh
+
+      - name: Add retry protection to MoltenVK dependency downloads
+        working-directory: Madeira
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("build/moltenvk-ios/build.sh")
+          source = path.read_text()
+          original = '[ -d External/build ] || ./fetchDependencies --ios'
+          replacement = '''if [ ! -d External/build ]; then
+              attempt=1
+              until ./fetchDependencies --ios; do
+                  status=$?
+                  if [ "$attempt" -ge 3 ]; then
+                      echo "MoltenVK dependency download failed after $attempt attempts (exit $status)" >&2
+                      exit "$status"
+                  fi
+                  echo "MoltenVK dependency download failed (exit $status); retrying in 20 seconds ($attempt/3)" >&2
+                  sleep 20
+                  attempt=$((attempt + 1))
+              done
+          fi'''
+          if source.count(original) == 0:
+              if 'MoltenVK dependency download failed after' in source:
+                  raise SystemExit("Retry protection is already present; refusing a duplicate edit")
+              raise SystemExit("Expected MoltenVK dependency invocation was not found; refusing an unsafe edit")
+          if source.count(original) != 1:
+              raise SystemExit("Expected exactly one MoltenVK dependency invocation; refusing an unsafe edit")
+          path.write_text(source.replace(original, replacement, 1))
+          PY
+          bash -n build/moltenvk-ios/build.sh
+          grep -q 'MoltenVK dependency download failed after' build/moltenvk-ios/build.sh
+
+      - name: Build the required i386 Windows runtime on CI
+        working-directory: Madeira
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("tools/build-ipa.sh")
+          source = path.read_text()
+          guarded = '''if [[ "${GITHUB_ACTIONS:-}" != true ]]; then
+            "$ROOT/build/wine-i386/build.sh"
+          fi'''
+          replacement = '''# The IPA runtime verifier requires the i386 WoW64 DLL farm in CI too.
+          "$ROOT/build/wine-i386/build.sh"'''
+          if source.count(guarded) != 1:
+              raise SystemExit("Expected exactly one CI-only i386 build guard; refusing an unsafe edit")
+          path.write_text(source.replace(guarded, replacement, 1))
+          PY
+          bash -n tools/build-ipa.sh
+          grep -Fq '"$ROOT/build/wine-i386/build.sh"' tools/build-ipa.sh
+          ! grep -Fq 'GITHUB_ACTIONS:-' tools/build-ipa.sh
+
+      - name: Verify pinned source and submodules
+        working-directory: Madeira
+        run: |
+          test "$(git rev-parse HEAD)" = "fbad430410b4075192166172447c859714726de9"
+          git submodule status --recursive
+          test -x tools/build-ipa.sh || chmod +x tools/build-ipa.sh
+          xcodebuild -version
+          rustc --version
+          brew --version
+
+      - name: Build Madeira IPA
+        working-directory: Madeira
+        env:
+          JOBS: 4
+        run: ./tools/build-ipa.sh
+
+      - name: Verify IPA package
+        working-directory: Madeira
+        run: |
+          test -s dist/Madeira.ipa
+          unzip -t dist/Madeira.ipa
+          unzip -l dist/Madeira.ipa | grep -E 'Payload/[^/]+\.app/Info.plist'
+
+      - name: Upload Madeira engine IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Madeira-engine-IPA
+          path: Madeira/dist/Madeira.ipa
+          if-no-files-found: error
+          retention-days: 7
