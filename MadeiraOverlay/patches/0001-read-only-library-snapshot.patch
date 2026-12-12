@@ -7,7 +7,7 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 +    var portDeckID: UUID? = nil
 +    var portDeckMetadata: PortDeckImportedMetadata? = nil
      var title: String
-@@ -7024,5 +7025,371 @@
+@@ -7024,5 +7025,375 @@
  extension View {
      func smartPunctuationOff() -> some View {
          background(SmartPunctuationOff().frame(width: 0, height: 0))
@@ -204,7 +204,7 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 +        guard !value.games.isEmpty else { throw PortDeckLibraryImportError.emptyLibrary }
 +        guard value.games.count <= 1_000 else { throw PortDeckLibraryImportError.tooManyGames }
 +        var identities = Set<UUID>()
-+        guard value.createdAt.count <= 64 else { throw PortDeckLibraryImportError.invalidGame }
++        guard value.createdAt.count <= 64, isValidISO8601(value.createdAt) else { throw PortDeckLibraryImportError.invalidGame }
 +        for game in value.games {
 +            let title = game.title.trimmingCharacters(in: .whitespacesAndNewlines)
 +            guard !title.isEmpty, title.count <= 500,
@@ -213,7 +213,9 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 +                  (game.artworkReference?.count ?? 0) <= 2_048,
 +                  (game.developer?.count ?? 0) <= 256,
 +                  (game.summary?.count ?? 0) <= 10_000,
-+                  game.addedAt.count <= 64, (game.lastPlayed?.count ?? 0) <= 64 else {
++                  game.addedAt.count <= 64, isValidISO8601(game.addedAt),
+                  (game.lastPlayed?.count ?? 0) <= 64,
+                  game.lastPlayed.map(isValidISO8601) ?? true else {
 +                throw PortDeckLibraryImportError.invalidGame
 +            }
 +            guard identities.insert(game.portDeckID).inserted else {
