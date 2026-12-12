@@ -2,6 +2,12 @@ name: Package PortDeck source into project ZIP
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/native-madeira-vulkan-diagnostics
+    paths:
+      - "PortDeck/**"
+      - ".github/workflows/package-portdeck-source.yml"
 
 permissions:
   contents: write
