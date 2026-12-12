@@ -1,9 +1,11 @@
 diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 --- a/app/Madeira/Library.swift
 +++ b/app/Madeira/Library.swift
-@@ -3518,1 +3518,2 @@
+@@ -3517,3 +3517,4 @@
+             if settingsShow("ready to play", "JIT", "Memory+", "StikDebug", "status") {
                  Section { LibraryStatus().listRowBackground(Color.clear) }
 +                PortDeckMadeiraReadinessSection()
+             }
 @@ -7472,1 +7472,40 @@
  }
 +
