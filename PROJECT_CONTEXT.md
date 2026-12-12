@@ -15,10 +15,11 @@
 
 | Path / component | Role | Source-of-truth rule |
 | --- | --- | --- |
-| `PortDeck-0.4.zip` | Original PortDeck project archive; canonical input to the ZIP build | Update this archive when changing the original PortDeck app source. |
-| `PortDeck/` | Browsable Xcode source mirror | Generated from the ZIP by `extract-portdeck-source.yml`; do not edit independently. |
+| `PortDeck/` | Editable Xcode source tree and source of truth for app-side changes | Make focused Swift/source/resource changes here; validate before packaging. |
+| `PortDeck-0.4.zip` | Synchronized project archive consumed by the ZIP build | Regenerate from `PortDeck/` using the manual `package-portdeck-source.yml` workflow; do not hand-edit the binary archive. |
 | `.github/workflows/cloud-build.yml` | Safely extracts, validates, tests, builds, and packages PortDeck | Change only for a defined build requirement; preserve safety checks. |
-| `.github/workflows/extract-portdeck-source.yml` | Validates ZIP and refreshes the generated source mirror | Preserve path, symlink, duplicate-entry, and size checks. |
+| `.github/workflows/extract-portdeck-source.yml` | Validates ZIP and refreshes the source tree on the integration branch | Preserve path, symlink, duplicate-entry, and size checks. |
+| `.github/workflows/package-portdeck-source.yml` | Packages editable `PortDeck/` into `PortDeck-0.4.zip` | Manual-only; validates source, ZIP safety/integrity, and extraction round-trip before committing the archive. |
 | `.github/workflows/build-madeira-engine.yml` | Builds and verifies the Madeira engine IPA from pinned upstream source | Keep upstream revision pinned unless an explicit upgrade is planned and tested. |
 | `docs/` | Architecture notes, roadmaps, and project guidance | Keep statements aligned with current repository state and verified evidence. |
 
@@ -56,8 +57,9 @@
 Run or inspect the relevant workflow after a change:
 
 1. **Build PortDeck from ZIP** — `.github/workflows/cloud-build.yml`; validates archive safety, confirms the generated mirror matches, runs project validation and simulator tests, builds simulator and iPhone targets, verifies packages, and uploads artifacts.
-2. **Synchronize extracted source** — `.github/workflows/extract-portdeck-source.yml`; regenerates `PortDeck/` from `PortDeck-0.4.zip`.
-3. **Build Madeira engine IPA** — `.github/workflows/build-madeira-engine.yml`; checks out the pinned Madeira revision and recursive submodules, builds the engine, verifies the IPA archive, and uploads it.
+2. **Package editable PortDeck source** — `.github/workflows/package-portdeck-source.yml`; manually regenerates `PortDeck-0.4.zip` from `PortDeck/` and verifies round-trip equality.
+3. **Synchronize extracted source** — `.github/workflows/extract-portdeck-source.yml`; validates ZIP and refreshes `PortDeck/` on the integration branch.
+4. **Build Madeira engine IPA** — `.github/workflows/build-madeira-engine.yml`; checks out the pinned Madeira revision and recursive submodules, builds the engine, verifies the IPA archive, and uploads it.
 
 Actions: https://github.com/deoviron3d/PCPIRTSEXK/actions
 
@@ -170,5 +172,8 @@ After each meaningful task, append or summarize:
 - Scope and staged acceptance criteria: [`docs/PORTDECK_PRODUCT_TRACK.md`](docs/PORTDECK_PRODUCT_TRACK.md).
 - This is an app-side workstream and should not trigger Madeira engine rebuilds for UI/data-model-only changes.
 - Source inspection found existing foundations in `LibraryView.swift`, `Models.swift`, `LibraryStore.swift`, `ManagementView.swift`, `TouchLayout.swift`, and `PerfMonitor.swift`; these are partial foundations, not proof that the requested features are complete.
-- Canonical source rule remains mandatory: `PortDeck-0.4.zip` is authoritative and `PortDeck/` is generated. Do not implement mirror-only changes. The next implementation step is to gain editable access to the canonical ZIP, confirm its contents match the inspected mirror, then implement the first small library-model/UI slice and test backward-compatible persistence.
+- Editable-source workflow is now established on the feature branch: `PortDeck/` is the source of truth and `PortDeck-0.4.zip` is regenerated from it by `.github/workflows/package-portdeck-source.yml`.
+- Packaging workflow commit: `14a19eed4e7a57d2b40ef3539e4b3c295b24afdc`; product-track documentation update: `79fb263f6d17c347cc58d4e69a1c576e1bb257a0`.
+- The packaging workflow is manual-only and has not yet been dispatched. It validates source, ZIP safety/integrity, and extraction round-trip equality before committing the archive.
+- Next: dispatch the packaging workflow once to validate the mechanism, then begin the first focused library-model/UI change directly in `PortDeck/`.
 - No product feature is newly marked complete and no Madeira engine build was started for this track.
