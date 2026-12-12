@@ -38,7 +38,7 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 +            Text(portDeckImportError ?? "")
 +        }
          .fullScreenCover(isPresented: $onboarding.presented) { OnboardingView() }
-@@ -3478,4 +3509,5 @@
+@@ -3478,2 +3509,5 @@
              } label: { Label("Library options", systemImage: "line.3.horizontal.decrease") }
 +            Button { importPortDeckLibrary = true } label: {
                 Label("Import PortDeck library", systemImage: "square.and.arrow.down")
