@@ -30,11 +30,12 @@
 
 The existing source mirror contains partial foundations, not completed product features:
 
-- `LibraryView.swift`: basic library list, title search, add-game flow, and a management sheet; no favorites, category/filter controls, artwork cards, or richer organization were visible in the inspected implementation.
-- `Models.swift`: `GameEntry` persists identity, title, runtime, bookmark, settings, dates, and handoff metadata. It does not yet contain favorite/category/artwork/metadata fields.
-- `LibraryStore.swift`: JSON persistence with atomic writes, legacy-tolerant decoding, and corruption recovery.
-- `ManagementView.swift`: tabbed compatibility, saves, downloads, and diagnostics management foundations.
-- `TouchLayout.swift`: normalized per-game touch layout model and persistence foundation; a full visual editor still needs verification/implementation.
+- `LibraryView.swift`: game list, title/metadata search, favorites-only toggle, category filter, recency sorting, artwork thumbnails with offline/missing-art fallback, and per-game metadata editor.
+- `Models.swift`: `GameEntry` now persists favorite, category, tags, artwork reference, developer, release year, and summary; decoding supplies defaults for legacy records and normalizes category/tags.
+- `LibraryStore.swift`: JSON persistence with atomic writes, legacy-tolerant decoding, and corruption recovery; metadata updates use the existing store.
+- `ManagementView.swift`: compatibility, saves, downloads, and diagnostics tabs. Download queue presentation now includes state counts, status icons, host/filename, timestamps, progress, filters, retry/cancel, and export for completed files.
+- `PlatformServices.swift`: the download queue already persists its index, validates HTTP(S) URLs and optional SHA-256, performs sequential downloads, and supports retry/cancel. It does not implement pause/resume or package-specific installation, so the UI does not claim those capabilities.
+- `TouchLayout.swift`, `PlayerModel.swift`, and `TouchOverlayView.swift`: per-game normalized layouts, drag-to-move controls, resize selection, reset, and persistence are already present in the player flow; a dedicated editor/preview outside an active player session remains a possible refinement.
 - `PerfMonitor.swift`: FPS, frame time, CPU, memory footprint, thermal state, and adaptive render-scale data foundation.
 - `PortDeckTests.swift`: model decoding, settings, touch-layout, diagnostics-redaction, runtime preflight, and performance logic tests already exist.
 
@@ -96,8 +97,11 @@ These observations were made from the editable source tree. The packaging workfl
 
 ## Current status
 
-- Track defined and source inventory inspected.
-- Added `.github/workflows/package-portdeck-source.yml` (commit `14a19eed4e7a57d2b40ef3539e4b3c295b24afdc`) to package the editable `PortDeck/` source tree into `PortDeck-0.4.zip` on manual dispatch.
-- The workflow validates the project, checks ZIP safety and integrity, extracts the archive into a temporary directory, compares the extracted project byte-for-byte at the file-tree level with `PortDeck/`, and commits the synchronized archive only when it changes.
-- Workflow is manual-only; adding/changing app source does not itself launch a long build or a Madeira engine build.
-- Packaging workflow has been added but has not yet been dispatched; no product feature is newly marked complete.
+- Product-side work is being performed directly in `PortDeck/` on `feature/native-madeira-vulkan-diagnostics`; the Madeira engine source and build workflow were not changed by these app-side tasks.
+- Library foundation changes are committed: metadata fields, favorites, category/tags, artwork reference, developer, release year, summary, metadata editor, favorites/category filters, expanded search, and artwork thumbnails with graceful fallback.
+- Added tests for legacy metadata defaults, metadata round-trip, and normalized tags. The lightweight `Validate PortDeck source` workflow passed for commit `19f4e580296d4975c3b87284f37bdff170161f01` (run `49002156840`). This is static project/Swift syntax validation, not a full Xcode build or device test.
+- Download management UI was refined in commit `a3a859e215d6da4d6304d4dfe8acf227599f45a4`: queue activity counts, state filters, status icons, source host/filename, timestamps, and progress wording. Validation run `49002268669` passed for that exact commit.
+- Existing downloader supports sequential HTTP(S) downloads, persisted queue state, optional SHA-256 verification, retry, cancel, and export. Pause/resume and automatic game/package installation are not implemented and must not be represented as available.
+- Existing touch editor already supports drag-to-move, resize, reset, and per-game persistence in the player flow. A standalone editor/preview can be considered separately.
+- The source-to-ZIP packaging workflow remains manual-only. The new source changes have not yet been packaged into `PortDeck-0.4.zip`; run `.github/workflows/package-portdeck-source.yml` on this branch when archive synchronization is needed.
+- No full PortDeck Xcode build or physical-device validation has been run for the latest product-side changes.
