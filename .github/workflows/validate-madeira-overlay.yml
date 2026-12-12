@@ -61,6 +61,10 @@ jobs:
           grep -q 'Import PortDeck library' Madeira/app/Madeira/Library.swift
           grep -q '10 \* 1024 \* 1024' Madeira/app/Madeira/Library.swift
 
+          grep -q 'enum PortDeckMadeiraReadinessManager' Madeira/app/Madeira/Library.swift
+          grep -q 'debuggerCanAttach: signing.debuggable' Madeira/app/Madeira/Library.swift
+          grep -q 'isDebuggerAttached()' Madeira/app/Madeira/Library.swift
+
       - name: Set up Swift for syntax validation
         uses: swift-actions/setup-swift@v2
         with:
