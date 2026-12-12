@@ -16,8 +16,10 @@
 
 ## Source-of-truth and build constraints
 
-- `PortDeck-0.4.zip` is the canonical app source input.
-- `PortDeck/` is a generated source mirror. Never make a mirror-only implementation change; update the canonical project archive and regenerate/verify the mirror through the repository workflow.
+- `PortDeck/` is the editable Xcode source tree and the source of truth for app-side changes.
+- `PortDeck-0.4.zip` is the synchronized project archive consumed by the ZIP build workflow.
+- Make focused edits directly to files under `PortDeck/`. Then manually run `.github/workflows/package-portdeck-source.yml` on the same branch to validate the project, package the source tree, verify archive round-trip equality, and commit the updated ZIP.
+- Do not hand-edit the ZIP or make archive-only changes. The packaging workflow is the single supported path for regenerating it.
 - Keep Madeira as a separate engine workstream. App-only SwiftUI, data-model, presentation, and management changes should use the PortDeck build/test workflow, not the expensive Madeira engine build.
 - Preserve existing persistence compatibility. New Codable fields must have safe defaults so existing library JSON continues to load.
 - Keep user data safe: destructive uninstall, restore, repair, and delete actions require explicit confirmation and must not silently remove saves.
@@ -36,7 +38,7 @@ The existing source mirror contains partial foundations, not completed product f
 - `PerfMonitor.swift`: FPS, frame time, CPU, memory footprint, thermal state, and adaptive render-scale data foundation.
 - `PortDeckTests.swift`: model decoding, settings, touch-layout, diagnostics-redaction, runtime preflight, and performance logic tests already exist.
 
-These observations are source-mirror inspection only. Before app implementation, retrieve the canonical ZIP and confirm the matching files inside it. Do not mark a feature complete based on this inventory.
+These observations were made from the editable source tree. The packaging workflow now provides a repeatable source-to-ZIP path; feature completion still requires focused tests and build evidence.
 
 ## Implementation order
 
@@ -84,17 +86,18 @@ These observations are source-mirror inspection only. Before app implementation,
 
 ## Required workflow for each small task
 
-1. Confirm canonical ZIP contents and source mirror match.
-2. Inspect the exact implementation and tests.
-3. Make one focused change in the canonical project.
-4. Regenerate/verify the source mirror.
-5. Run focused tests and the PortDeck ZIP build workflow as appropriate.
+1. Inspect the exact implementation and tests under `PortDeck/`.
+2. Make one focused change directly in the editable source tree.
+3. Run focused validation/tests.
+4. Manually dispatch `.github/workflows/package-portdeck-source.yml` to regenerate `PortDeck-0.4.zip` and verify that extracting it reproduces `PortDeck/` exactly.
+5. Run the PortDeck ZIP build workflow when the change is ready for full build validation; do not start the Madeira engine workflow for app-only changes.
 6. Review the diff, test logs, and artifact; record the commit and evidence.
 7. Update the master roadmap only when the relevant acceptance checks pass.
 
 ## Current status
 
-- Track defined and source-mirror inventory inspected.
-- No feature in this track is newly marked complete by this document.
-- App implementation is waiting on canonical ZIP access/editing so the source-of-truth rule is preserved.
-- Madeira engine build is not required for this product-side track.
+- Track defined and source inventory inspected.
+- Added `.github/workflows/package-portdeck-source.yml` (commit `14a19eed4e7a57d2b40ef3539e4b3c295b24afdc`) to package the editable `PortDeck/` source tree into `PortDeck-0.4.zip` on manual dispatch.
+- The workflow validates the project, checks ZIP safety and integrity, extracts the archive into a temporary directory, compares the extracted project byte-for-byte at the file-tree level with `PortDeck/`, and commits the synchronized archive only when it changes.
+- Workflow is manual-only; adding/changing app source does not itself launch a long build or a Madeira engine build.
+- Packaging workflow has been added but has not yet been dispatched; no product feature is newly marked complete.
