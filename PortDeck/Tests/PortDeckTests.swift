@@ -33,6 +33,21 @@ final class PortDeckTests: XCTestCase {
         XCTAssertEqual(incomplete.runtimeID, "unconfigured")
     }
 
+    func testCompatibilityRecordDecodesLegacyEvidenceWithoutEnvironmentFields() throws {
+        let id = UUID()
+        let json = """
+        {"gameID":"\(id.uuidString)","status":"playable","notes":"Observed launch","runtimeVersion":"FEX 1.0"}
+        """
+        let record = try JSONDecoder().decode(CompatibilityRecord.self, from: Data(json.utf8))
+        XCTAssertEqual(record.gameID, id)
+        XCTAssertEqual(record.status, .playable)
+        XCTAssertNil(record.gameBuild)
+        XCTAssertNil(record.deviceModel)
+        XCTAssertNil(record.osVersion)
+        XCTAssertNil(record.graphicsBackend)
+        XCTAssertNil(record.settingsSummary)
+    }
+
     func testDecodedLibraryMetadataIsNormalized() throws {
         let json = """
         {"title":"Metadata Game","runtimeID":"madeira","category":"  RPG  ","tags":[" story ","","action","story"]}
