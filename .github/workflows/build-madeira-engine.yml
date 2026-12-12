@@ -97,6 +97,29 @@ jobs:
           bash -n build/moltenvk-ios/build.sh
           grep -q 'MoltenVK dependency download failed after' build/moltenvk-ios/build.sh
 
+      - name: Build the required i386 Windows runtime on CI
+        working-directory: Madeira
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("tools/build-ipa.sh")
+          source = path.read_text()
+          guarded = '''if [[ "${GITHUB_ACTIONS:-}" != true ]]; then
+            "$ROOT/build/wine-i386/build.sh"
+          fi'''
+          replacement = '''# The IPA runtime verifier requires the i386 WoW64 DLL farm in CI too.
+          "$ROOT/build/wine-i386/build.sh"'''
+          if source.count(guarded) != 1:
+              raise SystemExit("Expected exactly one CI-only i386 build guard; refusing an unsafe edit")
+          path.write_text(source.replace(guarded, replacement, 1))
+          PY
+          bash -n tools/build-ipa.sh
+          grep -Fq '"$ROOT/build/wine-i386/build.sh"' tools/build-ipa.sh
+          ! grep -Fq 'GITHUB_ACTIONS:-' tools/build-ipa.sh
+
       - name: Verify pinned source and submodules
         working-directory: Madeira
         run: |
