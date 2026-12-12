@@ -26,6 +26,7 @@ jobs:
         run: |
           cd unpacked/PortDeck
           chmod +x Tools/validate_project.sh
+          chmod +x Tools/build_native_switch_ipa.sh
           Tools/validate_project.sh
 
       - name: Run iPhone simulator tests
