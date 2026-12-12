@@ -17,19 +17,14 @@ struct LibraryView: View {
             .filter { !$0.isEmpty })).sorted()
     }
 
-    /// Most recently played first, then most recently added.
+    /// Most recently played first, then most recently added; ties are stable by title and ID.
     private var visible: [GameEntry] {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return library.games.filter { game in
-            let matchesFavorite = !favoritesOnly || game.isFavorite
-            let matchesCategory = selectedCategory == "All categories" || game.category == selectedCategory
-            let searchable = ([game.title, game.category ?? "", game.developer ?? "", game.summary ?? ""] + game.tags)
-                .joined(separator: " ")
-            let matchesQuery = q.isEmpty || searchable.localizedCaseInsensitiveContains(q)
-            return matchesFavorite && matchesCategory && matchesQuery
-        }.sorted {
-            ($0.lastPlayed ?? $0.addedAt) > ($1.lastPlayed ?? $1.addedAt)
-        }
+        GameLibraryQuery.apply(
+            to: library.games,
+            searchText: query,
+            favoritesOnly: favoritesOnly,
+            category: selectedCategory == "All categories" ? nil : selectedCategory
+        )
     }
 
     var body: some View {
