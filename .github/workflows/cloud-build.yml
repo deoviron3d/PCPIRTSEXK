@@ -64,7 +64,7 @@ jobs:
           set -euo pipefail
           cd "$PROJECT_DIR"
           test -f Tools/validate_project.sh
-          chmod +x Tools/validate_project.sh
+          chmod +x Tools/validate_project.sh Tools/build_native_switch_ipa.sh
           Tools/validate_project.sh
 
       - name: Run iPhone simulator tests
