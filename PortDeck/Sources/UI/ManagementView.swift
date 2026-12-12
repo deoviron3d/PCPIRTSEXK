@@ -358,7 +358,7 @@ private struct CompatibilityEditor: View {
     @State private var savedMessage: String?
 
     var body: some View {
-        Form {
+        List {
             Section("Observed result") {
                 Picker("Status", selection: $status) {
                     ForEach(CompatibilityStatus.allCases) { Text($0.title).tag($0) }
@@ -430,7 +430,7 @@ private struct DownloadAddView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            List {
                 Section("Download source") {
                     TextField("Name", text: $title)
                     TextField("HTTPS URL", text: $url).textInputAutocapitalization(.never).keyboardType(.URL).autocorrectionDisabled()
