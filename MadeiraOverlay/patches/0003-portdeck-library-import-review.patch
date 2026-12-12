@@ -1,13 +1,12 @@
 diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 --- a/app/Madeira/Library.swift
 +++ b/app/Madeira/Library.swift
-@@ -3319,2 +3319,5 @@
+@@ -3319,2 +3319,4 @@
      @State private var browser = false
 +    @State private var importPortDeckLibrary = false
 +    @State private var portDeckImportReview: PortDeckImportReview?
-+    @State private var portDeckImportError: String?
      @State private var selected: LibraryEntry?
-@@ -3420,2 +3423,30 @@
+@@ -3420,2 +3423,22 @@
          .modifier(GameSetupInboxPresenter())
 +        .fileImporter(isPresented: $importPortDeckLibrary, allowedContentTypes: [.json]) { result in
 +            do {
@@ -21,7 +20,7 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 +                let data = try Data(contentsOf: url)
 +                portDeckImportReview = PortDeckImportReview(payload: try PortDeckLibraryImport.decode(data))
 +            } catch {
-+                portDeckImportError = error.localizedDescription
++                model.error = "PortDeck library import failed: " + error.localizedDescription
 +            }
 +        }
 +        .sheet(item: $portDeckImportReview) { review in
