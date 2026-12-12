@@ -8,14 +8,27 @@ struct LibraryView: View {
     @State private var handingOff: GameEntry?
     @State private var query = ""
     @State private var showManagement = false
+    @State private var favoritesOnly = false
+    @State private var selectedCategory = "All categories"
+
+    private var categories: [String] {
+        Array(Set(library.games.compactMap { $0.category?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty })).sorted()
+    }
 
     /// Most recently played first, then most recently added.
     private var visible: [GameEntry] {
-        let sorted = library.games.sorted {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return library.games.filter { game in
+            let matchesFavorite = !favoritesOnly || game.isFavorite
+            let matchesCategory = selectedCategory == "All categories" || game.category == selectedCategory
+            let searchable = ([game.title, game.category ?? "", game.developer ?? ""] + game.tags)
+                .joined(separator: " ")
+            let matchesQuery = q.isEmpty || searchable.localizedCaseInsensitiveContains(q)
+            return matchesFavorite && matchesCategory && matchesQuery
+        }.sorted {
             ($0.lastPlayed ?? $0.addedAt) > ($1.lastPlayed ?? $1.addedAt)
         }
-        let q = query.trimmingCharacters(in: .whitespaces)
-        return q.isEmpty ? sorted : sorted.filter { $0.title.localizedCaseInsensitiveContains(q) }
     }
 
     var body: some View {
@@ -25,6 +38,16 @@ struct LibraryView: View {
                     emptyState
                 } else {
                     List {
+                        Section {
+                            Toggle("Favorites only", isOn: $favoritesOnly)
+                            Picker("Category", selection: $selectedCategory) {
+                                Text("All categories").tag("All categories")
+                                ForEach(categories, id: \.self) { category in
+                                    Text(category).tag(category)
+                                }
+                            }
+                        }
+                        Section("Games") {
                         ForEach(visible) { game in
                             Button { open(game) } label: { row(game) }
                                 .buttonStyle(.plain)
@@ -41,12 +64,21 @@ struct LibraryView: View {
                                     } label: {
                                         Label("Reset touch layout", systemImage: "arrow.counterclockwise")
                                     }
+                                    Button {
+                                        var updated = game
+                                        updated.isFavorite.toggle()
+                                        library.update(updated)
+                                    } label: {
+                                        Label(game.isFavorite ? "Remove favorite" : "Add to favorites",
+                                              systemImage: game.isFavorite ? "star.slash" : "star")
+                                    }
                                     Button(role: .destructive) {
                                         library.remove(id: game.id)
                                     } label: {
                                         Label("Delete", systemImage: "trash")
                                     }
                                 }
+                        }
                         }
                     }
                 }
@@ -116,11 +148,15 @@ struct LibraryView: View {
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(game.title).font(.headline)
-                Text(RuntimeRegistry.descriptor(for: game.runtimeID)?.title ?? game.runtimeID)
+                Text([RuntimeRegistry.descriptor(for: game.runtimeID)?.title ?? game.runtimeID,
+                      game.category].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
             Spacer()
+            if game.isFavorite {
+                Image(systemName: "star.fill").foregroundColor(.yellow)
+            }
             Image(systemName: isHandoff ? "arrow.up.forward.app" : "play.fill")
                 .foregroundColor(.accentColor)
         }
@@ -133,6 +169,7 @@ struct AddGameView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var title = ""
+    @State private var category = ""
     @State private var runtimeID = RuntimeRegistry.all[0].id
     @State private var libraryName = ""
     @State private var exeName = ""
@@ -149,6 +186,7 @@ struct AddGameView: View {
             Form {
                 Section("Game") {
                     TextField("Title", text: $title)
+                    TextField("Category (optional)", text: $category)
                     Button {
                         picking = true
                     } label: {
@@ -218,7 +256,8 @@ struct AddGameView: View {
             bookmark: bookmark,
             exeName: h != nil && !exeName.isEmpty ? exeName : nil,
             handoffScheme: h != nil && !scheme.isEmpty ? scheme : nil,
-            handoffAppName: h?.allowsCustomName == true && !appName.isEmpty ? appName : nil
+            handoffAppName: h?.allowsCustomName == true && !appName.isEmpty ? appName : nil,
+            category: category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : category
         )
         library.add(entry)
         dismiss()
