@@ -1,26 +1,15 @@
 name: Build Madeira engine IPA
 
 on:
+  # Native engine builds are expensive; run only on explicit request.
   workflow_dispatch:
-  push:
-    branches:
-      - integration/madeira-engine-foundation
-    paths:
-      - '.github/workflows/build-madeira-engine.yml'
-      - 'docs/MADEIRA_PORTDECK_INTEGRATION.md'
-  pull_request:
-    branches:
-      - integration/madeira-engine-foundation
-    paths:
-      - '.github/workflows/build-madeira-engine.yml'
-      - 'docs/MADEIRA_PORTDECK_INTEGRATION.md'
 
 permissions:
   contents: read
 
 concurrency:
   group: madeira-engine-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-madeira:
@@ -38,6 +27,62 @@ jobs:
           path: Madeira
           submodules: recursive
           fetch-depth: 1
+
+      - name: Prepare build cache directories
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p Madeira/toolchains Madeira/FEX/build-ios \
+            Madeira/build/ntdll-unix/obj Madeira/build/wineserver/obj \
+            Madeira/build/rppairing-ios/target Madeira/build/ffmpeg/obj \
+            Madeira/build/gnutls-ios/obj Madeira/build/dxmt-ios/obj \
+            Madeira/build/dxmt-ios/shader-headers Madeira/build/mesa-ios/obj \
+            Madeira/build/mesa-d3d12/work Madeira/build/madeira-d3d12/out \
+            Madeira/build/madeira-d3d12/out-ios Madeira/build/madeira-d3d12/out-pe \
+            Madeira/build/faultrep/out Madeira/build/stub-dlls \
+            Madeira/app/Madeira Madeira/app/build Madeira/app/DerivedData \
+            Madeira/build/DerivedData Madeira/build/xcode-derived Madeira/.runtime-cache
+
+      - name: Identify compatible build toolchain
+        id: cache-key
+        shell: bash
+        run: |
+          set -euo pipefail
+          XCODE="$(xcodebuild -version | tr '\n' ' ' | tr ' ' '-')"
+          MACOS="$(sw_vers -productVersion)"
+          echo "value=macos-${MACOS}-${XCODE}" >> "$GITHUB_OUTPUT"
+
+      # Runtime component manifests independently validate source/SDK keys and
+      # SHA-256 contents before any cached runtime files can be reused.
+      - name: Restore Madeira build products
+        uses: actions/cache@v4
+        with:
+          path: |
+            Madeira/toolchains/
+            Madeira/FEX/build-ios/
+            Madeira/build/ntdll-unix/obj/
+            Madeira/build/wineserver/obj/
+            Madeira/build/rppairing-ios/target/
+            Madeira/build/ffmpeg/obj/
+            Madeira/build/gnutls-ios/obj/
+            Madeira/build/dxmt-ios/obj/
+            Madeira/build/dxmt-ios/shader-headers/
+            Madeira/build/mesa-ios/obj/
+            Madeira/build/mesa-d3d12/work/
+            Madeira/build/madeira-d3d12/out/
+            Madeira/build/madeira-d3d12/out-ios/
+            Madeira/build/madeira-d3d12/out-pe/
+            Madeira/build/faultrep/out/
+            Madeira/build/stub-dlls/
+            Madeira/app/Madeira/
+            Madeira/app/build/
+            Madeira/app/DerivedData/
+            Madeira/build/DerivedData/
+            Madeira/build/xcode-derived/
+            Madeira/.runtime-cache/
+          key: madeira-build-${{ steps.cache-key.outputs.value }}-fbad430410b4075192166172447c859714726de9-${{ hashFiles('.github/workflows/build-madeira-engine.yml') }}-${{ github.run_id }}
+          restore-keys: |
+            madeira-build-${{ steps.cache-key.outputs.value }}-fbad430410b4075192166172447c859714726de9-${{ hashFiles('.github/workflows/build-madeira-engine.yml') }}-
 
       - name: Remove incompatible Metal shader rewrite
         working-directory: Madeira
@@ -139,10 +184,11 @@ jobs:
           python3 tests/host/check-vulkan-surface.py
           python3 tests/host/check-graphics-pin.py
 
-      - name: Build Madeira IPA
+      - name: Build Madeira IPA using verified runtime cache
         working-directory: Madeira
         env:
           JOBS: 4
+          MADEIRA_RUNTIME_REUSE: "1"
         run: ./tools/build-ipa.sh
 
       - name: Verify IPA package
