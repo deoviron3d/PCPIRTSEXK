@@ -61,3 +61,8 @@ it must be signed appropriately for the user's device and sideloading method.
 - No signed, installable PortDeck-branded IPA has been produced.
 - No physical-device or Windows-game test has occurred.
 - AOT is inactive.
+
+
+## Build compatibility note
+
+The CI build applies a narrowly scoped compatibility edit to DXMT's tessellation shader in the temporary checkout. It replaces the legacy internal Metal atomic helper with the public Metal `atomic_fetch_add_explicit` operation because the current macOS 26 runner's Metal compiler rejects the legacy helper's expanded argument list. The upstream submodule and pinned commit are not modified.
