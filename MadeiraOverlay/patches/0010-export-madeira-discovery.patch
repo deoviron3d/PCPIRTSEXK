@@ -1,0 +1,103 @@
+diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
+index fb70aaa..fa18bbd 100644
+--- a/app/Madeira/Library.swift
++++ b/app/Madeira/Library.swift
+@@ -3320,6 +3320,8 @@ struct LibraryView: View {
+     }
+     @State private var browser = false
+     @State private var importPortDeckLibrary = false
++    @State private var exportPortDeckSnapshot = false
++    @State private var portDeckSnapshotDocument: PortDeckSnapshotDocument?
+     @State private var portDeckImportReview: PortDeckImportReview?
+     @State private var selected: LibraryEntry?
+     @State private var search = ""
+@@ -3437,6 +3439,11 @@ struct LibraryView: View {
+                 model.error = "PortDeck library import failed: " + error.localizedDescription
+             }
+         }
++        .fileExporter(isPresented: $exportPortDeckSnapshot, document: portDeckSnapshotDocument,
++                      contentType: .json, defaultFilename: "Madeira-Library-Snapshot") { result in
++            if case .failure(let error) = result { model.error = "Madeira snapshot export failed: " + error.localizedDescription }
++            portDeckSnapshotDocument = nil
++        }
+         .sheet(item: $portDeckImportReview) { review in
+             PortDeckImportReviewView(payload: review.payload, entries: model.entries) { associations in
+                 model.associatePortDeckGames(associations)
+@@ -3503,6 +3510,15 @@ struct LibraryView: View {
+             Button { importPortDeckLibrary = true } label: {
+                 Label("Import PortDeck library", systemImage: "square.and.arrow.down")
+             }
++            Button {
++                do {
++                    let entries = model.entries.filter { $0.desktop != true && $0.listedInLibrary }.map {
++                        PortDeckDiscoverySnapshot.Game(id: $0.id, portDeckID: $0.portDeckID, title: $0.title)
++                    }
++                    portDeckSnapshotDocument = try PortDeckSnapshotDocument(games: entries)
++                    exportPortDeckSnapshot = true
++                } catch { model.error = "Madeira snapshot could not be prepared: " + error.localizedDescription }
++            } label: { Label("Export Madeira library for PortDeck", systemImage: "square.and.arrow.up") }
+         }
+         ToolbarItem(placement: .topBarTrailing) { Button { browser = true } label: { Label("Add executable", systemImage: "plus") } }
+     }
+@@ -7564,3 +7580,61 @@ final class PortDeckLaunchRouter: ObservableObject {
+         return true
+     }
+ }
++
++// BEGIN MADEIRA DISCOVERY EXPORT CONTRACT
++/// No executable paths, bookmarks, game files, profiles, or credentials leave Madeira.
++struct PortDeckDiscoverySnapshot: Encodable {
++    struct Game: Encodable {
++        let id: UUID
++        let portDeckID: UUID?
++        let title: String
++    }
++    let format = "app.madeira.library-snapshot"
++    let formatVersion = 1
++    let games: [Game]
++
++    enum ExportError: LocalizedError {
++        case empty, invalid
++        var errorDescription: String? {
++            switch self {
++            case .empty: return "The Madeira library contains no exportable games."
++            case .invalid: return "The Madeira library is too large or contains invalid or duplicate game identities."
++            }
++        }
++    }
++
++    init(games: [Game]) throws {
++        guard !games.isEmpty else { throw ExportError.empty }
++        guard games.count <= 1_000 else { throw ExportError.invalid }
++        var madeiraIDs = Set<UUID>()
++        var portDeckIDs = Set<UUID>()
++        for game in games {
++            let title = game.title.trimmingCharacters(in: .whitespacesAndNewlines)
++            guard !title.isEmpty, title.count <= 500, madeiraIDs.insert(game.id).inserted else { throw ExportError.invalid }
++            if let id = game.portDeckID, !portDeckIDs.insert(id).inserted { throw ExportError.invalid }
++        }
++        self.games = games.sorted { $0.id.uuidString < $1.id.uuidString }
++    }
++
++    func encodedData() throws -> Data {
++        let encoder = JSONEncoder()
++        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
++        return try encoder.encode(self)
++    }
++}
++// END MADEIRA DISCOVERY EXPORT CONTRACT
++
++struct PortDeckSnapshotDocument: FileDocument {
++    static var readableContentTypes: [UTType] { [.json] }
++    let data: Data
++    init(games: [PortDeckDiscoverySnapshot.Game]) throws {
++        data = try PortDeckDiscoverySnapshot(games: games).encodedData()
++    }
++    init(configuration: ReadConfiguration) throws {
++        guard let data = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
++        self.data = data
++    }
++    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
++        FileWrapper(regularFileWithContents: data)
++    }
++}

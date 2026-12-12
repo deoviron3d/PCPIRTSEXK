@@ -1,0 +1,83 @@
+# Phase 1: Madeira integration status
+
+This branch incorporates the existing work from `feature/native-madeira-vulkan-diagnostics` at `9714c367eb1c9524fea192848b7f1609631f868d`. Madeira is pinned to `fbad430410b4075192166172447c859714726de9`. The PortDeck source tree and the ZIP used by the existing build workflow are synchronized here.
+
+## Implemented foundation (not end-to-end verified)
+
+- PortDeck can export its library as metadata-only version 1 JSON, including stable PortDeck UUIDs. The exporter omits game files, bookmarks, artwork references, game paths, and runtime configuration. Other user-entered descriptive text is exported verbatim and may contain sensitive information; users should review exports before sharing.
+- The Madeira overlay provides discovery, explicit UUID associations, a PortDeck JSON import/review screen, and conflict-checked persistence of associations and descriptive metadata. Games must already exist in Madeira; imported names do not automatically match games. Madeira can also export a metadata-only snapshot for PortDeck; PortDeck reviews selected entries and atomically stores their Madeira identities without overwriting existing game settings. This file handoff is not live discovery.
+- PortDeck can send an associated game UUID to the patched Madeira app using its existing `madeira` URL scheme. Madeira requires confirmation, resolves a unique association, and submits it to its existing `launchLibraryEntry` path. Unmodified Madeira does not implement this request. A URL open or submitted request is not proof a game started. The overlay also displays bundle/version/pin reporting and a read-only, manually refreshable JIT/signing readiness view.
+- The Madeira build and overlay-validation workflows both call `MadeiraOverlay/apply.sh` so the built app receives all ordered patches, not only the first one.
+
+Previous CI results from the development branch apply only to the commits and workflows cited in the project history; they do not verify this branch. Overlay patch application is not a full build or a runtime test.
+
+## Still required
+
+- Live discovery/status synchronization or a unified app. The Madeira-to-PortDeck snapshot is user-mediated and contains only IDs and titles; launch uses a user-confirmed UUID URL request. Apps remain in separate containers.
+- Runtime setup/dependency management, initialization and shutdown integration, supported FEX/Wine controls, per-game profiles, and launch diagnostics connected to the actual host lifecycle. The readiness view is observational and does not implement these features.
+- Run the Foundation contract tests in CI/native Swift, add UI/lifecycle behavior tests, then perform a full build of the **patched** Madeira app and PortDeck Xcode tests/builds. A Swift 6.4 WebAssembly run passed the extracted host tests; it is not an iOS build.
+- Signing and provisioning, installation on a physical iPhone, JIT setup, import/association and representative game launch/shutdown testing, with device, iOS and game details recorded. An unsigned IPA or simulator cannot establish device compatibility.
+
+## Reproduce validation
+
+On a Mac with Xcode and the required toolchains, run the repository's **Build Madeira engine IPA** workflow or follow its pinned-source and submodule setup and run the same overlay script before Madeira's build. Run the PortDeck Xcode scheme's simulator tests and device build. Review the workflow logs and IPA contents. Perform the physical-device checklist separately after proper signing and installation. Never treat a successful patch application, build, or IPA archive as proof of device gameplay.
+
+## Local checks for this change
+
+On the Linux workspace, the initial five patches applied in order to a clean checkout of the pinned Madeira commit; the import, launch-handler, and readiness symbols were present afterward. The script rejected an incorrect revision and a second application. The PortDeck ZIP passed integrity and source-tree comparison; plist/scheme parsing and project source-reference checks also passed. Swift/Xcode tests, the full Madeira build, and device tests were **not run** in this workspace, which has no Swift/Xcode toolchain or iPhone attached.
+
+## Confirmed launch request (implementation, not device-verified)
+
+1. Export the PortDeck library from the toolbar. In the PortDeck-enabled Madeira build, add the game to Madeira, import the export, review it and explicitly associate it with the existing Madeira entry.
+2. In PortDeck, open that Madeira game and tap **Request launch in Madeira**. Madeira shows the matched title and requires **Play in Madeira** before entering its normal launch/JIT/session flow. An unmapped, duplicate, or currently running entry is not launched by the request.
+3. Opening a URL does not confirm that this particular build received it or that a game started; custom URL schemes are not authenticated and may be claimed by another installed app. The request contains only a UUID, and Madeira requires confirmation even for links from other apps. No game paths, arguments, or credentials are passed.
+
+The code permits reviewing and associating a subset of exported games, fixes a missing importer timestamp validator and exposes the readiness section in both settings layouts, with unknown signing status shown as unknown. CI has new executable Foundation-only tests for the actual patched URL parser, importer, and association implementation with an in-memory writer; they have not been run in this Linux workspace because Swift is unavailable. Xcode compilation and cold/warm launch, confirmation, errors, JIT and shutdown still need physical-device verification.
+
+## Device acceptance checklist (not yet executed)
+
+Record the exact PortDeck and patched Madeira commits, device model, iOS version, signing method, and game build for each run. Do not publish private paths, credentials, pairing files, or unreviewed logs.
+
+- Build both apps using Xcode/CI; install appropriately signed copies on the device and confirm the overlay import and readiness UI are present. Record build logs and verify the app is not an unmodified Madeira installation.
+- Add a legally obtained game in Madeira. Export PortDeck metadata, import it in Madeira, cancel once to confirm no changes, then explicitly associate the intended entries and restart Madeira to verify persistence. Test duplicate/unmapped/conflicting identities and a malformed or unsupported export.
+- From PortDeck request the associated game on a cold start and while Madeira is already open. Confirm that cancellation never starts it; an unassociated UUID must not launch; confirm the selected game title before accepting.
+- Exercise missing JIT/dependency and signing conditions, then configure JIT as supported by the installed build. Confirm that Madeira reports its own launch failures and no PortDeck success is inferred merely from opening the URL.
+- Run a representative game, record actual initialization and graphics/input behavior, exit it using Madeira's own controls, and verify its session/restart rules and cleanup. Inspect and redact Madeira's existing logs before sharing.
+- Check that an unmodified Madeira app or another app claiming the URL scheme does not produce a false launch-success report. Verify that no paths, launch arguments or credentials are in the URL.
+
+The later local replay applied all nine current patches to the pinned checkout and passed `git diff --check`. ZIP/source synchronization and shell/plist/project-reference checks passed. A third-party Swift grammar detected no syntax errors in the modified PortDeck Swift files, Madeira launch/settings files, or the added test files; it reported one pre-existing upstream multi-trailing-closure construct in `Library.swift`. This grammar is not Swift compilation or type checking.
+
+## Madeira-to-PortDeck discovery snapshot (not yet device-verified)
+
+In the patched Madeira library options, choose **Export Madeira library for PortDeck**. In PortDeck tap the import icon, select the JSON, review identities and select entries to import. Existing PortDeck titles, metadata and settings are not replaced. For a game that did not already have a PortDeck association in Madeira, export the PortDeck library and explicitly associate the game in Madeira before requesting a launch. The import refuses duplicate or conflicting IDs, unsupported versions and oversized snapshots; it writes the selected changes as one atomic library snapshot. This is a manual, metadata-only handoff, not live synchronization or transfer of executables, game files, paths, bookmarks, or configuration.
+
+The current change includes XCTest coverage for review planning, identity conflicts, persistence failures, and corrupt-library protection, and a host-side export-contract test. These tests still require Swift/Xcode; they have not run in this Linux workspace.
+
+## Current roadmap slice: bounded PortDeck import
+
+The first unchecked master-roadmap item remains library discovery and launch. Overlay
+patch 0011 changes the Madeira file importer to read no more than 10 MiB plus one
+byte before validation instead of trusting a file's reported size. It retains the
+security-scoped access during the read and rejects oversized files before review.
+The existing host test now exercises real files at and above the size limit and an
+empty file. Overlay application and local checks are recorded separately below;
+Swift tests, Xcode compilation, and device verification are still required.
+
+Local validation for this slice: all 11 patches applied in order to a clean checkout
+of `fbad430410b4075192166172447c859714726de9`; integration-symbol checks, shell
+syntax, ZIP/source comparison, and `git diff --check` passed. A third-party Swift
+grammar parsed the extracted importer and test sources. This was not Swift compilation:
+`swiftc` and `xcodebuild` are absent, so the host boundary tests, iOS builds, and
+physical-device tests were not run.
+
+## Current roadmap slice: export validation and privacy
+
+The version-1 PortDeck export omits artwork references (which can contain private paths or credential-bearing URLs) while retaining the JSON key as null. Before the file exporter opens, it rejects duplicate UUIDs, an empty/oversized library, fields outside Madeira's limits, and encoded payloads above 10 MiB. The local game record is unchanged. User-entered title, tags and other descriptive text are not automatically redacted. XCTest coverage has been added but requires Xcode; see the current turn's validation evidence before interpreting it as tested.
+
+### Local host test evidence
+
+The extracted, actual Foundation-only contracts and their test programs compiled and passed using Swift 6.4 targeting WebAssembly/WASI: PortDeck export to Madeira import (including the 10 MiB size limit, malformed metadata, duplicates, and artwork omission), Madeira's bounded file importer, Madeira launch-link validation, Madeira association logic with an in-memory writer, Madeira discovery export, and PortDeck discovery import with a minimal `GameEntry` stand-in. These tests do not compile SwiftUI, exercise the real persistent library or prove Darwin/iOS behavior. Native Swift CI, Xcode tests/builds, and physical-device validation remain outstanding.
+
+## Runtime identity reporting
+
+Madeira's readiness section now displays its own bundle identifier, marketing version, build number and the pinned upstream source revision. Empty or missing metadata is reported as unknown; build identity is not evidence of JIT readiness or compatibility. A Foundation-only Swift 6.4 WebAssembly test passed for complete, missing, blank, and malformed identity fields and the pinned revision. The SwiftUI presentation, full Xcode build and physical-device behavior remain unverified; this is not a complete runtime manager.

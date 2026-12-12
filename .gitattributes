@@ -1,0 +1,2 @@
+# Unified diff files require a single space for blank context lines.
+MadeiraOverlay/patches/*.patch whitespace=-blank-at-eol

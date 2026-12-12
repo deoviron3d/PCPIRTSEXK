@@ -41,3 +41,9 @@ Active engineering work currently lives on **[integration/madeira-engine-foundat
 <div align="center">
 **PORTDECK** · Built in the open, one verified milestone at a time.
 </div>
+
+## Phase 1 integration on this branch
+
+This branch carries the existing PortDeck metadata export and Madeira import/review overlay, and uses the same ordered overlay patches for validation and the Madeira IPA build. PortDeck can issue a user-confirmed UUID launch request to the patched Madeira build, but this path has not been built or device-tested and the apps remain separate. Setup/lifecycle management, FEX/Wine profiles, diagnostics, a full patched Madeira build, and physical-device testing remain outstanding. See [Phase 1 status and validation](docs/PHASE1_MADEIRA_STATUS.md).
+
+The working branch follows the [master feature roadmap](docs/MASTER_FEATURE_ROADMAP.md), starting with the first unfinished Phase 1 item.

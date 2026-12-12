@@ -1,0 +1,55 @@
+diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
+--- a/app/Madeira/Library.swift
++++ b/app/Madeira/Library.swift
+@@ -7029,1 +7422,51 @@
+ }
++
++// MARK: - PortDeck runtime readiness snapshot
++
++/// Read-only view of Madeira's own signing, JIT setup, and device capabilities.
++/// These values are observations, not a promise that a game can launch.
++struct PortDeckMadeiraReadinessSnapshot: Equatable {
++    let debuggerCanAttach: Bool
++    let debuggerAttached: Bool
++    let increasedMemoryAvailable: Bool
++    let extendedVirtualAddressingAvailable: Bool
++    let stikDebugAvailable: Bool
++    let pairingFileImported: Bool
++    let selectedJITMethod: String
++    let jitSetupBusy: Bool
++    let jitSetupStatus: String?
++    let jitSetupError: String?
++
++    var jitBlocker: String? {
++        if !debuggerCanAttach {
++            return SigningStatus.notDebuggableMessage
++        }
++        if !debuggerAttached {
++            return "JIT is not currently enabled for Madeira. Enable it using the selected JIT method."
++        }
++        return nil
++    }
++}
++
++@MainActor
++enum PortDeckMadeiraReadinessManager {
++    /// Reads Madeira's existing status providers. It does not start JIT,
++    /// change signing, install dependencies, or modify runtime configuration.
++    static func snapshot() -> PortDeckMadeiraReadinessSnapshot {
++        let entitlements = EntitlementStatus.check()
++        let signing = SigningStatus.current
++        let jit = JITCoordinator.shared
++        return PortDeckMadeiraReadinessSnapshot(
++            debuggerCanAttach: signing.debuggable,
++            debuggerAttached: isDebuggerAttached(),
++            increasedMemoryAvailable: entitlements.increasedMemory,
++            extendedVirtualAddressingAvailable: entitlements.extendedVA,
++            stikDebugAvailable: StikJITHelper.isAvailable,
++            pairingFileImported: jit.pairingImported,
++            selectedJITMethod: jit.resolvedMethod.title,
++            jitSetupBusy: jit.busy,
++            jitSetupStatus: jit.status,
++            jitSetupError: jit.error
++        )
++    }
++}

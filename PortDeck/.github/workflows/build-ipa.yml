@@ -1,0 +1,99 @@
+name: Build and validate PortDeck
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Static validation
+        run: |
+          test -f PortDeck.xcodeproj/xcshareddata/xcschemes/PortDeck.xcscheme
+          chmod +x Tools/validate_project.sh
+          Tools/validate_project.sh
+
+      - name: Run unit tests
+        run: |
+          SIMULATOR_ID="$(xcrun simctl list devices available | sed -nE 's/.*iPhone.*\\(([A-F0-9-]{36})\\).*/\\1/p' | head -n 1)"
+          if [ -z "$SIMULATOR_ID" ]; then
+            echo "No available iPhone Simulator device was found." >&2
+            exit 1
+          fi
+          xcodebuild \\
+            -project PortDeck.xcodeproj \\
+            -scheme PortDeck \\
+            -configuration Debug \\
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \\
+            -derivedDataPath build/tests \\
+            CODE_SIGNING_ALLOWED=NO \\
+            COMPILER_INDEX_STORE_ENABLE=NO \\
+            -quiet \\
+            test
+
+      - name: Build iOS Simulator app for browser preview
+        run: |
+          xcodebuild \\
+            -project PortDeck.xcodeproj \\
+            -scheme PortDeck \\
+            -configuration Debug \\
+            -sdk iphonesimulator \\
+            -destination 'generic/platform=iOS Simulator' \\
+            -derivedDataPath build/simulator \\
+            CODE_SIGNING_ALLOWED=NO \\
+            COMPILER_INDEX_STORE_ENABLE=NO \\
+            -quiet \\
+            build
+          APP_PATH="build/simulator/Build/Products/Debug-iphonesimulator/PortDeck.app"
+          test -d "$APP_PATH"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" PortDeck-Appetize-Simulator.zip
+
+      - name: Upload simulator build for Appetize
+        uses: actions/upload-artifact@v4
+        with:
+          name: PortDeck-Appetize-Simulator
+          path: PortDeck-Appetize-Simulator.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Build unsigned iOS device app
+        run: |
+          xcodebuild \\
+            -project PortDeck.xcodeproj \\
+            -scheme PortDeck \\
+            -configuration Release \\
+            -sdk iphoneos \\
+            -destination 'generic/platform=iOS' \\
+            -derivedDataPath build/device \\
+            CODE_SIGNING_ALLOWED=NO \\
+            CODE_SIGNING_REQUIRED=NO \\
+            CODE_SIGN_IDENTITY='' \\
+            COMPILER_INDEX_STORE_ENABLE=NO \\
+            -quiet \\
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/device/Build/Products/Release-iphoneos/PortDeck.app Payload/
+          zip -qry PortDeck-unsigned.ipa Payload
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: PortDeck-unsigned-ipa
+          path: PortDeck-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14

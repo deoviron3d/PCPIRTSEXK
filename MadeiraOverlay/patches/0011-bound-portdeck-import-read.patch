@@ -1,0 +1,45 @@
+diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
+index fa18bbd..49cf3a2 100644
+--- a/app/Madeira/Library.swift
++++ b/app/Madeira/Library.swift
+@@ -3429,12 +3429,7 @@ struct LibraryView: View {
+                 let url = try result.get()
+                 let access = url.startAccessingSecurityScopedResource()
+                 defer { if access { url.stopAccessingSecurityScopedResource() } }
+-                let values = try url.resourceValues(forKeys: [.fileSizeKey])
+-                guard (values.fileSize ?? Int.max) <= 10 * 1024 * 1024 else {
+-                    throw PortDeckLibraryImportError.payloadTooLarge
+-                }
+-                let data = try Data(contentsOf: url)
+-                portDeckImportReview = PortDeckImportReview(payload: try PortDeckLibraryImport.decode(data))
++                portDeckImportReview = PortDeckImportReview(payload: try PortDeckLibraryImport.read(from: url))
+             } catch {
+                 model.error = "PortDeck library import failed: " + error.localizedDescription
+             }
+@@ -7262,8 +7257,25 @@ struct PortDeckLibraryImport: Decodable {
+         return formatter.date(from: value) != nil
+     }
+ 
++    static let maxPayloadBytes = 10 * 1024 * 1024
++
++    /// Read at most one byte past the limit. The file provider's reported size
++    /// is not authoritative and the contents can change while being imported.
++    static func read(from url: URL) throws -> PortDeckLibraryImport {
++        let file = try FileHandle(forReadingFrom: url)
++        defer { try? file.close() }
++        var data = Data()
++        while data.count <= maxPayloadBytes {
++            let remaining = maxPayloadBytes + 1 - data.count
++            let chunk = try file.read(upToCount: min(65_536, remaining)) ?? Data()
++            if chunk.isEmpty { break }
++            data.append(chunk)
++        }
++        return try decode(data)
++    }
++
+     static func decode(_ data: Data) throws -> PortDeckLibraryImport {
+-        guard data.count <= 10 * 1024 * 1024 else { throw PortDeckLibraryImportError.payloadTooLarge }
++        guard data.count <= maxPayloadBytes else { throw PortDeckLibraryImportError.payloadTooLarge }
+         let value = try JSONDecoder().decode(PortDeckLibraryImport.self, from: data)
+         guard value.format == "com.portdeck.library-export" else { throw PortDeckLibraryImportError.unsupportedFormat }
+         guard value.formatVersion == 1 else { throw PortDeckLibraryImportError.unsupportedVersion }
