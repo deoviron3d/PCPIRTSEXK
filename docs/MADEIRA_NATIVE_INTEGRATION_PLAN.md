@@ -116,3 +116,32 @@ These are source/host checks, not GPU, UIKit, physical-device, or gameplay tests
 - No Vulkan gameplay path is claimed as device-tested.
 - No signed IPA, physical installation, or game-compatibility result is inferred from CI archive success.
 - AOT is not implemented or enabled.
+
+
+## Read-only library discovery overlay — first implementation slice
+
+The feature branch now owns a maintained overlay under `MadeiraOverlay/`. Its first patch
+(`patches/0001-read-only-library-snapshot.patch`) adds
+`PortDeckMadeiraLibraryAdapter.snapshot()` to Madeira's existing `Library.swift`
+compilation unit.
+
+The patch was authored against the pinned upstream source after inspecting the actual
+`LibraryEntry` and `LibraryModel` definitions:
+
+- Madeira's authoritative entry identity is `LibraryEntry.id` (UUID).
+- The display name is `title`.
+- The executable path is `relativePath`, relative to Madeira's Wine `drive_c`.
+- Architecture is represented by `bits` (32, 64, or 0 when unknown).
+- Last-played evidence is `lastPlayed`.
+
+The adapter returns a read-only snapshot of those fields. It does not write the Madeira
+library, copy files, resolve PortDeck bookmarks, merge entries by title, or start a game.
+PortDeck's own UUID must remain a separate identity with an explicit mapping to Madeira's
+UUID in a later reconciliation slice.
+
+The manual Madeira engine workflow now checks the pinned revision and runs
+`git apply --check` before applying this patch. This change does not automatically
+start the expensive engine build. The adapter is **not yet compile-verified**; the next
+acceptance step is a manually requested Madeira build, followed by focused tests and then
+an explicit consumer/reconciliation design. The standalone PortDeck target cannot call
+this Madeira app-target adapter directly.
