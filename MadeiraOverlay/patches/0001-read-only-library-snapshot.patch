@@ -1,0 +1,38 @@
+diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
+--- a/app/Madeira/Library.swift
++++ b/app/Madeira/Library.swift
+@@ -6838,3 +6838,38 @@
+ extension View {
+     func smartPunctuationOff() -> some View {
+         background(SmartPunctuationOff().frame(width: 0, height: 0))
+     }
+ }
++
++// PortDeck integration overlay (read-only discovery slice).
++// Madeira remains the sole owner of the authoritative library and launch lifecycle.
++struct PortDeckMadeiraGameSnapshot: Identifiable {
++    /// Madeira's stable library identity. PortDeck must keep its own UUID separately.
++    let id: UUID
++    let title: String
++    /// Relative to Madeira's Wine drive_c; never treat this as a PortDeck bookmark.
++    let executablePath: String
++    let architectureBits: Int
++    let lastPlayed: Date?
++}
++
++@MainActor
++enum PortDeckMadeiraLibraryAdapter {
++    /// A read-only snapshot of Madeira's current library. This deliberately does not
++    /// persist, reconcile, mutate, or launch entries.
++    static func snapshot() -> [PortDeckMadeiraGameSnapshot] {
++        LibraryModel.shared.entries.map { entry in
++            PortDeckMadeiraGameSnapshot(
++                id: entry.id,
++                title: entry.title,
++                executablePath: entry.relativePath,
++                architectureBits: entry.bits,
++                lastPlayed: entry.lastPlayed
++            )
++        }
++    }
++}
