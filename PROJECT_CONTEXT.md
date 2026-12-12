@@ -111,4 +111,5 @@ After each meaningful task, append or summarize:
 - [Project structure](PROJECT_STRUCTURE.md)
 - [Roadmap](ROADMAP.md)
 - [Madeira integration notes](MADEIRA_PORTDECK_INTEGRATION.md)
+- [Native Madeira integration plan](MADEIRA_NATIVE_INTEGRATION_PLAN.md)
 - [GitHub Actions](https://github.com/deoviron3d/PCPIRTSEXK/actions)
