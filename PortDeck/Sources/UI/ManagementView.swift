@@ -8,6 +8,7 @@ struct ManagementView: View {
     @StateObject private var downloads = DownloadQueue()
     @State private var selectedGameID: UUID?
     @State private var showDownloadForm = false
+    @State private var downloadFilter = "All"
     @State private var shareURL: URL?
     @State private var backupToRestore: SaveBackup?
     @State private var backupToDelete: SaveBackup?
@@ -126,6 +127,14 @@ struct ManagementView: View {
         }
     }
 
+    private var visibleDownloads: [DownloadItem] {
+        guard downloadFilter != "All",
+              let state = DownloadItem.State(rawValue: downloadFilter.lowercased()) else {
+            return downloads.items
+        }
+        return downloads.items.filter { $0.state == state }
+    }
+
     private var downloadsTab: some View {
         NavigationStack {
             List {
@@ -134,17 +143,46 @@ struct ManagementView: View {
                     Text("Downloads are user-supplied HTTP/HTTPS URLs. PortDeck does not fetch copyrighted game content or keys. Completed files are saved in PortDeck's Downloads folder.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
+                Section {
+                    HStack(spacing: 0) {
+                        downloadCount("Queued", state: .queued)
+                        Spacer()
+                        downloadCount("Active", state: .downloading)
+                        Spacer()
+                        downloadCount("Done", state: .completed)
+                        Spacer()
+                        downloadCount("Failed", state: .failed)
+                    }
+                    Picker("Show", selection: $downloadFilter) {
+                        ForEach(["All", "Queued", "Downloading", "Completed", "Failed", "Cancelled"], id: \.self) { value in
+                            Text(value).tag(value)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                } header: {
+                    Text("Download activity")
+                }
                 Section("Queue") {
-                    if downloads.items.isEmpty { Text("The queue is empty.").foregroundStyle(.secondary) }
-                    ForEach(downloads.items) { item in
+                    if visibleDownloads.isEmpty {
+                        Text(downloads.items.isEmpty ? "The queue is empty." : "No downloads match this filter.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(visibleDownloads) { item in
                         VStack(alignment: .leading, spacing: 5) {
                             Text(item.title).font(.headline)
-                            Text(item.state.rawValue.capitalized + (item.localFilename.map { " · \($0)" } ?? ""))
-                                .font(.caption).foregroundStyle(.secondary)
+                            HStack(spacing: 6) {
+                                downloadStateIcon(item.state)
+                                Text(item.state.rawValue.capitalized)
+                                if let host = item.remoteURL.host { Text("· \(host)") }
+                                if let filename = item.localFilename { Text("· \(filename)") }
+                            }
+                            .font(.caption).foregroundStyle(.secondary)
+                            Text(item.createdAt.formatted(date: .abbreviated, time: .shortened))
+                                .font(.caption2).foregroundStyle(.tertiary)
                             if item.state == .downloading {
                                 if item.progress > 0 { ProgressView(value: item.progress) }
                                 else { ProgressView() }
-                                Text(item.progress > 0 ? "\(Int(item.progress * 100))%" : "Downloading…")
+                                Text(item.progress > 0 ? "\(Int(item.progress * 100))% transferred" : "Downloading…")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             if let message = item.errorMessage { Text(message).font(.caption).foregroundStyle(.red) }
@@ -165,6 +203,27 @@ struct ManagementView: View {
                 }
             }
             .navigationTitle("Downloads")
+        }
+    }
+
+    @ViewBuilder
+    private func downloadCount(_ title: String, state: DownloadItem.State) -> some View {
+        VStack(spacing: 2) {
+            Text("\(downloads.items.filter { $0.state == state }.count)")
+                .font(.headline.monospacedDigit())
+            Text(title).font(.caption2).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func downloadStateIcon(_ state: DownloadItem.State) -> some View {
+        switch state {
+        case .queued: Image(systemName: "clock").foregroundStyle(.secondary)
+        case .downloading: Image(systemName: "arrow.down.circle.fill").foregroundStyle(.blue)
+        case .completed: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red)
+        case .cancelled: Image(systemName: "xmark.circle").foregroundStyle(.secondary)
         }
     }
 
