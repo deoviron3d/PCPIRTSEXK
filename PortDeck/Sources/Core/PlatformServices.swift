@@ -49,6 +49,22 @@ struct CompatibilityRecord: Codable, Identifiable, Equatable {
         case gameBuild, deviceModel, osVersion, graphicsBackend, settingsSummary, updatedAt
     }
 
+    // Preserve the normal construction path used by CompatibilityStore while
+    // keeping the custom decoder for older persisted records.
+    init(gameID: UUID) {
+        self.id = UUID()
+        self.gameID = gameID
+        self.status = .untested
+        self.notes = ""
+        self.runtimeVersion = ""
+        self.gameBuild = nil
+        self.deviceModel = nil
+        self.osVersion = nil
+        self.graphicsBackend = nil
+        self.settingsSummary = nil
+        self.updatedAt = Date()
+    }
+
     // Synthesized Codable requires every non-optional property, even when it has
     // a declaration-time default. Decode legacy records with safe defaults.
     init(from decoder: Decoder) throws {
