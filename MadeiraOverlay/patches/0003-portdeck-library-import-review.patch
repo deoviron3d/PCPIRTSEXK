@@ -1,13 +1,13 @@
 diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 --- a/app/Madeira/Library.swift
 +++ b/app/Madeira/Library.swift
-@@ -3319,1 +3319,4 @@
+@@ -3319,2 +3319,5 @@
      @State private var browser = false
 +    @State private var importPortDeckLibrary = false
 +    @State private var portDeckImportReview: PortDeckImportReview?
 +    @State private var portDeckImportError: String?
      @State private var selected: LibraryEntry?
-@@ -3420,1 +3423,25 @@
+@@ -3420,2 +3423,30 @@
          .modifier(GameSetupInboxPresenter())
 +        .fileImporter(isPresented: $importPortDeckLibrary, allowedContentTypes: [.json]) { result in
 +            do {
@@ -38,13 +38,13 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 +            Text(portDeckImportError ?? "")
 +        }
          .fullScreenCover(isPresented: $onboarding.presented) { OnboardingView() }
-@@ -3478,1 +3503,2 @@
+@@ -3478,4 +3509,5 @@
              } label: { Label("Library options", systemImage: "line.3.horizontal.decrease") }
 +            Button { importPortDeckLibrary = true } label: {
                 Label("Import PortDeck library", systemImage: "square.and.arrow.down")
             }
          }
-@@ -7167,0 +7168,233 @@
+@@ -7167,0 +7168,201 @@
 +
 +// MARK: - PortDeck metadata-only library import
 +
