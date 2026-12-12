@@ -1,64 +1,103 @@
-# PortDeck
+<div align="center">
 
-**PortDeck is an iOS game-library and runtime project.** This repository contains the PortDeck Xcode project archive, a browsable source mirror, and the CI workflows used to validate and build the project alongside the Madeira engine.
+# PORTDECK
 
-<details>
-<summary><strong>Current status</strong></summary>
+### Your game library. One place to play.
 
-- <strong>Madeira engine build:</strong> successful — [GitHub Actions run #16](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/48980169872).
-- <strong>PortDeck ZIP extraction:</strong> successful — [source synchronization run](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/48990123143).
-- PortDeck/Madeira UI integration, IPA signing, device installation, and physical-device game testing remain separate milestones.
+**An iOS game-library and runtime project exploring a Madeira-powered path to Windows game execution.**
 
-</details>
+[![PortDeck build](https://github.com/deoviron3d/PCPIRTSEXK/actions/workflows/cloud-build.yml/badge.svg?branch=integration/madeira-engine-foundation)](https://github.com/deoviron3d/PCPIRTSEXK/actions/workflows/cloud-build.yml)
+[![Madeira engine build](https://github.com/deoviron3d/PCPIRTSEXK/actions/workflows/build-madeira-engine.yml/badge.svg?branch=integration/madeira-engine-foundation)](https://github.com/deoviron3d/PCPIRTSEXK/actions/workflows/build-madeira-engine.yml)
+[![Source sync](https://github.com/deoviron3d/PCPIRTSEXK/actions/workflows/extract-portdeck-source.yml/badge.svg?branch=integration/madeira-engine-foundation)](https://github.com/deoviron3d/PCPIRTSEXK/actions/workflows/extract-portdeck-source.yml)
+
+[Explore the source](PortDeck/) · [Builds & artifacts](https://github.com/deoviron3d/PCPIRTSEXK/actions) · [Roadmap](docs/ROADMAP.md) · [Integration notes](docs/MADEIRA_PORTDECK_INTEGRATION.md)
+
+</div>
+
+---
+
+## The project
+
+PortDeck is being developed as an iOS home for a personal game library, with a longer-term goal of bringing a capable Windows-game runtime into the experience. This branch is the engineering foundation: it preserves the original PortDeck project, makes its source browsable, and builds the Madeira engine independently while integration is planned and tested.
+
+> **Current milestone:** the Madeira engine IPA has been built and its archive verified in GitHub Actions. This is a successful build milestone—not yet a signed, installable PortDeck release or proof of a Windows game running on an iPhone.
+
+## At a glance
+
+| Area | Current state |
+| --- | --- |
+| PortDeck project archive | Preserved in the repository |
+| Browsable Xcode source | Generated from the archive |
+| PortDeck CI validation | Automated |
+| Madeira engine IPA | Build and archive verification passed |
+| PortDeck + Madeira UI integration | Not yet completed |
+| Signed device installation | Not yet verified |
+| Physical-device game testing | Not yet verified |
+| AOT execution | Not implemented or enabled |
+
+## Start here
+
+- **Browse the app:** open [`PortDeck/`](PortDeck/) to inspect the extracted Xcode project.
+- **See what builds:** visit [GitHub Actions](https://github.com/deoviron3d/PCPIRTSEXK/actions) and open a workflow run’s Artifacts section.
+- **Read the technical plan:** [Madeira + PortDeck integration notes](docs/MADEIRA_PORTDECK_INTEGRATION.md).
+- **See what comes next:** [Project roadmap](docs/ROADMAP.md).
 
 ## Repository layout
 
-| Path | Purpose |
+| Location | What it contains |
 | --- | --- |
-| `PortDeck-0.4.zip` | Original PortDeck project archive; retained as the build input. |
-| [`PortDeck/`](PortDeck/) | Extracted, browsable copy of the Xcode project, synchronized from the ZIP by GitHub Actions. |
-| `.github/workflows/` | Automated archive extraction, project validation, and build workflows. |
-| [`docs/`](docs/) | Integration notes, build status, and platform constraints. |
+| `PortDeck-0.4.zip` | Original project archive and canonical input to the ZIP build workflow |
+| [`PortDeck/`](PortDeck/) | Browsable source mirror generated from the archive |
+| [`.github/workflows/`](.github/workflows/) | Build, validation, engine packaging, and source synchronization automation |
+| [`docs/`](docs/) | Architecture notes, roadmap, and contributor guidance |
 
-The ZIP remains the canonical input for the existing PortDeck build workflow. The extracted `PortDeck/` folder is a source mirror for browsing and review; do not edit it independently and expect those edits to survive the next archive synchronization. Update the source archive first, then let the extraction workflow refresh the mirror.
+### Important: archive and source mirror
 
-## Build workflows
+The ZIP is currently the canonical source for the existing PortDeck build workflow. The `PortDeck/` directory is regenerated from it by GitHub Actions. If app source changes, update the source archive and let the synchronization workflow refresh the mirror; editing the mirror alone will be overwritten.
 
-Open **[Actions](https://github.com/deoviron3d/PCPIRTSEXK/actions)** in GitHub to view workflow runs and download their artifacts.
+## Automated builds
 
-- **Build PortDeck from ZIP** — safely checks and extracts the archive, validates the Xcode project, runs available simulator tests, builds the simulator app, and packages an unsigned iPhone IPA. The workflow definition is in `.github/workflows/cloud-build.yml`.
-- **Build Madeira engine IPA** — checks out the pinned upstream Madeira source and recursive submodules, builds on macOS, verifies the resulting IPA archive, and uploads it as an artifact. The latest successful run is [#16](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/48980169872).
-- **Synchronize extracted PortDeck source** — validates the ZIP and refreshes the browsable `PortDeck/` source mirror. The latest successful extraction is [here](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/48990123143).
+| Workflow | Purpose |
+| --- | --- |
+| [Build PortDeck from ZIP](.github/workflows/cloud-build.yml) | Safely extracts and validates the archive, runs available simulator tests, builds the simulator app, and packages an unsigned iPhone IPA |
+| [Build Madeira engine IPA](.github/workflows/build-madeira-engine.yml) | Checks out the pinned Madeira source and submodules, builds on macOS, verifies the IPA archive, and uploads an artifact |
+| [Synchronize PortDeck source](.github/workflows/extract-portdeck-source.yml) | Validates the ZIP and refreshes the browsable `PortDeck/` mirror |
 
-Artifacts are temporary GitHub Actions downloads, not committed app binaries. Download the Madeira artifact from run #16's **Artifacts** section. GitHub expires artifacts after the configured retention period.
+Artifacts are downloadable from the relevant workflow run and expire according to GitHub’s retention settings. They are not permanent release downloads.
 
-## Getting the source
+## Build locally
 
-1. Open the [`PortDeck/` directory](PortDeck/) to browse the extracted Xcode project directly on GitHub.
-2. To work locally, use **Code → Download ZIP** for the repository, or clone it:
+1. Clone the repository:
    ```bash
    git clone https://github.com/deoviron3d/PCPIRTSEXK.git
    cd PCPIRTSEXK
    ```
-3. Open `PortDeck/PortDeck.xcodeproj` in Xcode after the extraction workflow has completed.
+2. Open `PortDeck/PortDeck.xcodeproj` in Xcode after source synchronization has completed.
+3. Use an Xcode version and iOS SDK compatible with the project settings. Check the [Actions workflow](.github/workflows/cloud-build.yml) for the CI environment.
 
-## Current integration boundaries
+The Madeira engine has its own upstream build process; see the [integration guide](docs/MADEIRA_PORTDECK_INTEGRATION.md).
 
-- Madeira is built from the pinned upstream revision documented in [the integration notes](docs/MADEIRA_PORTDECK_INTEGRATION.md).
-- A successful IPA archive build is not proof of successful installation or launch on a physical iPhone.
-- An unsigned IPA is not automatically installable; signing and device provisioning are still required.
-- AOT is not implemented or enabled in the current integration branch. The current execution path relies on FEX runtime translation.
+## Integration principles
 
-## Contributing and troubleshooting
+- Keep the upstream Madeira revision pinned and reproducible.
+- Integrate against real Madeira lifecycle and runtime APIs; do not treat Madeira as a drop-in replacement for PortDeck’s unrelated generic C adapter.
+- Keep changes small, reviewable, and build-tested.
+- Verify signing, installation, JIT requirements, and actual gameplay on supported physical hardware before calling the runtime ready.
+- Preserve third-party licenses and notices.
 
-- Keep `PortDeck-0.4.zip` valid and preserve its single Xcode project layout.
-- Review the corresponding GitHub Actions run before treating a change as build-verified.
-- Do not remove archive validation, project validation, or test steps to make a workflow pass.
-- See [Madeira / PortDeck integration notes](docs/MADEIRA_PORTDECK_INTEGRATION.md) for the pinned source, licensing, platform requirements, and staged integration plan.
+## Project status & honest boundaries
 
-## Links
+A successful CI build proves that the configured source compiled and packaged in that runner. It does not prove that the app installs, launches, performs well, or runs a game on a physical device. Madeira’s current documented execution path uses FEX runtime translation; AOT is not active in this branch. An unsigned IPA also needs appropriate signing and provisioning before installation.
 
-- [Repository](https://github.com/deoviron3d/PCPIRTSEXK)
-- [Actions and build artifacts](https://github.com/deoviron3d/PCPIRTSEXK/actions)
-- [Successful Madeira IPA build](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/48980169872)
-- [Integration notes](docs/MADEIRA_PORTDECK_INTEGRATION.md)
+For detailed status, platform constraints, and the staged plan, see [docs/MADEIRA_PORTDECK_INTEGRATION.md](docs/MADEIRA_PORTDECK_INTEGRATION.md).
+
+## Contributing
+
+Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a change. Bug reports and feature proposals can use the [GitHub Issue templates](https://github.com/deoviron3d/PCPIRTSEXK/issues/new/choose).
+
+---
+
+<div align="center">
+**PORTDECK** · Built in the open, one verified milestone at a time.
+<sub>Project identity is intentionally typographic and temporary until an official logo is ready.</sub>
+</div>
