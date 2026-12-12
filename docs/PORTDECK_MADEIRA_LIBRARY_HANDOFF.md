@@ -1,6 +1,6 @@
 # PortDeck–Madeira library handoff contract
 
-Status: design contract for the next Phase 1 integration slice. This is not an implemented import/export feature.
+Status: version 1 PortDeck JSON export is implemented in the app and covered by unit tests; Madeira import, preview, explicit association UI, and end-to-end validation remain outstanding.
 
 ## Why a handoff is required
 
@@ -60,7 +60,7 @@ Do not export security-scoped bookmarks, absolute file paths, Wine prefix paths,
 
 ## Implementation sequence
 
-1. Add deterministic PortDeck export and unit tests for encoding, optional fields, and stable UUID preservation.
+1. [x] Add deterministic PortDeck JSON export, an in-app file export action, and unit tests for metadata-only contents, null optional fields, stable UUID preservation, and deterministic ordering. Xcode build/test verification is pending.
 2. Add Madeira import preview and explicit per-record association UI using the existing overlay adapter.
 3. Persist only the PortDeck identity and approved metadata on the corresponding Madeira entry (or a documented Madeira-owned sidecar if upstream model compatibility requires it).
 4. Add tests for duplicate IDs, remapping, unknown versions, malformed payloads, cancellation, and partial failures.
