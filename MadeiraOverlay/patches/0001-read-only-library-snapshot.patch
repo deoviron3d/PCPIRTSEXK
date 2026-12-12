@@ -6,7 +6,7 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
      var id = UUID()
 +    var portDeckID: UUID? = nil
      var title: String
-@@ -7024,5 +7025,75 @@
+@@ -7024,5 +7025,117 @@
  extension View {
      func smartPunctuationOff() -> some View {
          background(SmartPunctuationOff().frame(width: 0, height: 0))
@@ -80,5 +80,47 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 +    static func associate(portDeckID: UUID, madeiraEntryID: UUID)
 +        -> PortDeckMadeiraAssociationResult {
 +        LibraryModel.shared.associatePortDeckGame(portDeckID, with: madeiraEntryID)
++    }
++}
++
++// Madeira is the runtime host, not a separately installable framework. This
++// manager reports the app/runtime identity and pinned source revision only;
++// it deliberately does not duplicate installation or process management.
++enum PortDeckMadeiraRuntimeStatus: String {
++    case hostAvailable
++    case versionMetadataIncomplete
++}
++
++struct PortDeckMadeiraRuntimeSnapshot {
++    let status: PortDeckMadeiraRuntimeStatus
++    let displayName: String?
++    let bundleIdentifier: String?
++    let marketingVersion: String?
++    let buildNumber: String?
++    let sourceRevision: String
++}
++
++@MainActor
++enum PortDeckMadeiraRuntimeManager {
++    /// Keep this in sync with MADEIRA_REVISION in the overlay validation/build workflows.
++    static let pinnedSourceRevision = "fbad430410b4075192166172447c859714726de9"
++
++    /// Reports the running Madeira app's bundle metadata. This is not a
++    /// readiness/JIT check and does not imply that a game can launch.
++    static func snapshot(bundle: Bundle = .main) -> PortDeckMadeiraRuntimeSnapshot {
++        let info = bundle.infoDictionary ?? [:]
++        let displayName = info["CFBundleDisplayName"] as? String
++        let bundleIdentifier = bundle.bundleIdentifier
++        let marketingVersion = info["CFBundleShortVersionString"] as? String
++        let buildNumber = info["CFBundleVersion"] as? String
++        let complete = bundleIdentifier != nil && marketingVersion != nil && buildNumber != nil
++        return PortDeckMadeiraRuntimeSnapshot(
++            status: complete ? .hostAvailable : .versionMetadataIncomplete,
++            displayName: displayName,
++            bundleIdentifier: bundleIdentifier,
++            marketingVersion: marketingVersion,
++            buildNumber: buildNumber,
++            sourceRevision: pinnedSourceRevision
++        )
 +    }
 +}
