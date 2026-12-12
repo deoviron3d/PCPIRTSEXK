@@ -1,0 +1,93 @@
+name: Package PortDeck source into project ZIP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: portdeck-source-package-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out selected branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - name: Validate editable PortDeck source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f PortDeck/PortDeck.xcodeproj/project.pbxproj
+          test -f PortDeck/Tools/validate_project.sh
+          chmod +x PortDeck/Tools/validate_project.sh
+          (cd PortDeck && Tools/validate_project.sh)
+
+      - name: Package and verify project ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="$RUNNER_TEMP/PortDeck-0.4.zip"
+          VERIFY="$RUNNER_TEMP/verify-portdeck"
+          rm -rf "$VERIFY" "$ARCHIVE"
+          mkdir -p "$VERIFY"
+
+          # Keep the PortDeck/ project-root folder in the archive so its
+          # layout is predictable for the existing extraction/build workflows.
+          zip -qry "$ARCHIVE" PortDeck \
+            -x 'PortDeck/.DS_Store' 'PortDeck/**/.DS_Store' \
+               'PortDeck/__MACOSX/*' 'PortDeck/**/__MACOSX/*'
+
+          unzip -t "$ARCHIVE"
+          unzip -q "$ARCHIVE" -d "$VERIFY"
+
+          test -f "$VERIFY/PortDeck/PortDeck.xcodeproj/project.pbxproj"
+          diff -qr PortDeck "$VERIFY/PortDeck"
+
+          python3 - "$ARCHIVE" <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import stat
+          import sys
+
+          archive = Path(sys.argv[1])
+          with ZipFile(archive) as zf:
+              entries = zf.infolist()
+              if not entries:
+                  raise SystemExit("Refusing to publish an empty project archive.")
+              if len(entries) > 10000:
+                  raise SystemExit("Archive contains too many entries.")
+              if sum(entry.file_size for entry in entries) > 1_000_000_000:
+                  raise SystemExit("Archive exceeds the 1 GB expanded-size limit.")
+              for entry in entries:
+                  path = PurePosixPath(entry.filename.replace("\\\\", "/"))
+                  mode = entry.external_attr >> 16
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe archive path: {entry.filename!r}")
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"Symlink entry is not allowed: {entry.filename!r}")
+          print(f"Verified {len(entries)} archive entries ({archive.stat().st_size} bytes).")
+          PY
+
+          cp "$ARCHIVE" PortDeck-0.4.zip
+
+      - name: Commit synchronized project ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- PortDeck-0.4.zip
+          if git diff --cached --quiet; then
+            echo "PortDeck-0.4.zip already matches the editable source tree."
+            exit 0
+          fi
+          git commit -m "Package PortDeck source into project ZIP"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
