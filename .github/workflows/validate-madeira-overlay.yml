@@ -52,3 +52,9 @@ jobs:
           grep -q 'self.launchLibraryEntry(entry)' Madeira/app/Madeira/ContentView.swift
           grep -q 'CFBundleShortVersionString' Madeira/app/Madeira/Library.swift
           grep -q 'fbad430410b4075192166172447c859714726de9' Madeira/app/Madeira/Library.swift
+          grep -q 'struct PortDeckLibraryImport: Decodable' Madeira/app/Madeira/Library.swift
+          grep -q 'guard value.formatVersion == 1' Madeira/app/Madeira/Library.swift
+          grep -q 'func associatePortDeckGames' Madeira/app/Madeira/Library.swift
+          grep -q 'PortDeckImportReviewView' Madeira/app/Madeira/Library.swift
+          grep -q 'Import PortDeck library' Madeira/app/Madeira/Library.swift
+          grep -q '10 \* 1024 \* 1024' Madeira/app/Madeira/Library.swift
