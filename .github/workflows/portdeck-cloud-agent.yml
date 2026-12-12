@@ -87,6 +87,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          git add -N .
           git diff --check
           changed="$(git diff --name-only)"
           if [[ -z "$changed" ]]; then
