@@ -147,8 +147,12 @@ struct GameEntry: Codable, Identifiable, Equatable {
         addedAt = try values.decodeIfPresent(Date.self, forKey: .addedAt) ?? Date()
         lastPlayed = try values.decodeIfPresent(Date.self, forKey: .lastPlayed)
         isFavorite = try values.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
-        category = try values.decodeIfPresent(String.self, forKey: .category)
-        tags = try values.decodeIfPresent([String].self, forKey: .tags) ?? []
+        let decodedCategory = try values.decodeIfPresent(String.self, forKey: .category)
+        category = decodedCategory?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true
+            ? nil : decodedCategory?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let decodedTags = try values.decodeIfPresent([String].self, forKey: .tags) ?? []
+        tags = Array(Set(decodedTags.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty })).sorted()
         artworkReference = try values.decodeIfPresent(String.self, forKey: .artworkReference)
         developer = try values.decodeIfPresent(String.self, forKey: .developer)
         releaseYear = try values.decodeIfPresent(Int.self, forKey: .releaseYear)
