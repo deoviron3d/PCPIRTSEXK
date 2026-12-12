@@ -154,7 +154,8 @@ struct LibraryView: View {
 
     private func row(_ game: GameEntry) -> some View {
         let isHandoff = RuntimeRegistry.descriptor(for: game.runtimeID)?.handoff != nil
-        return HStack {
+        return HStack(spacing: 12) {
+            GameArtworkThumbnail(reference: game.artworkReference, title: game.title)
             VStack(alignment: .leading, spacing: 2) {
                 Text(game.title).font(.headline)
                 Text([RuntimeRegistry.descriptor(for: game.runtimeID)?.title ?? game.runtimeID,
@@ -358,5 +359,54 @@ struct GameMetadataEditor: View {
     private func cleaned(_ value: String) -> String? {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+
+/// Displays remote artwork when a valid HTTP(S) reference is supplied.
+/// Local cache keys and missing artwork intentionally use a neutral placeholder.
+private struct GameArtworkThumbnail: View {
+    let reference: String?
+    let title: String
+
+    private var remoteURL: URL? {
+        guard let reference,
+              let components = URLComponents(string: reference),
+              let scheme = components.scheme?.lowercased(),
+              scheme == "https" || scheme == "http",
+              let url = components.url else { return nil }
+        return url
+    }
+
+    var body: some View {
+        Group {
+            if let remoteURL {
+                AsyncImage(url: remoteURL) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image.resizable().scaledToFill()
+                    case .empty, .failure:
+                        placeholder
+                    @unknown default:
+                        placeholder
+                    }
+                }
+            } else {
+                placeholder
+            }
+        }
+        .frame(width: 54, height: 54)
+        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .accessibilityLabel("\(title) artwork")
+    }
+
+    private var placeholder: some View {
+        RoundedRectangle(cornerRadius: 9, style: .continuous)
+            .fill(Color.secondary.opacity(0.12))
+            .overlay {
+                Image(systemName: "gamecontroller.fill")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+            }
     }
 }
