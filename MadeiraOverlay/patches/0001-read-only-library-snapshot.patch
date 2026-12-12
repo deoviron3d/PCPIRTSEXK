@@ -6,7 +6,7 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
      var id = UUID()
 +    var portDeckID: UUID? = nil
      var title: String
-@@ -7024,5 +7025,343 @@
+@@ -7024,5 +7025,344 @@
  extension View {
      func smartPunctuationOff() -> some View {
          background(SmartPunctuationOff().frame(width: 0, height: 0))
@@ -207,11 +207,11 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 +            let title = game.title.trimmingCharacters(in: .whitespacesAndNewlines)
 +            guard !title.isEmpty, title.count <= 500, game.tags.count <= 100,
 +                  game.tags.allSatisfy({ $0.count <= 100 }),
-+                  (game.summary?.count ?? 0) <= 10_000,
-+                  identities.insert(game.portDeckID).inserted else {
-+                throw identities.contains(game.portDeckID)
-+                    ? PortDeckLibraryImportError.duplicateIdentity
-+                    : PortDeckLibraryImportError.invalidGame
++                  (game.summary?.count ?? 0) <= 10_000 else {
++                throw PortDeckLibraryImportError.invalidGame
++            }
++            guard identities.insert(game.portDeckID).inserted else {
++                throw PortDeckLibraryImportError.duplicateIdentity
 +            }
 +        }
 +        return value
