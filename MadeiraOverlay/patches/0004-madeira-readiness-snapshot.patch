@@ -1,7 +1,7 @@
 diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 --- a/app/Madeira/Library.swift
 +++ b/app/Madeira/Library.swift
-@@ -7029,1 +7422,43 @@
+@@ -7029,1 +7422,50 @@
  }
 +
 +// MARK: - PortDeck runtime readiness snapshot
