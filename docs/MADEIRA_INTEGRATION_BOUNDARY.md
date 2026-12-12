@@ -42,7 +42,7 @@ The concrete Swift types and calls must be selected from the pinned upstream sou
 
 ## Data and identity rules
 
-1. Preserve the PortDeck game UUID as the PortDeck-side identity; store a stable Madeira entry identifier as a mapping, not as a replacement UUID.
+1. Preserve the PortDeck game UUID as the PortDeck-side identity; store a stable Madeira entry identifier as a mapping, not as a replacement UUID. The current overlay implements an optional `portDeckID` on each Madeira entry and an explicit UUID-only association operation. It rejects duplicate PortDeck IDs and attempts to remap an already-associated Madeira entry; it never guesses by title or executable path.
 2. Do not copy game binaries, saves, Wine prefixes, or executable contents between app containers.
 3. Treat security-scoped bookmarks as PortDeck file access grants only; resolve and validate them through supported user actions and Madeira storage APIs.
 4. Do not silently merge two games based only on display-name equality. Prefer canonical path/entry identity when Madeira exposes it; otherwise require an explicit user match.
@@ -68,7 +68,7 @@ A PortDeck integration failure must not corrupt Madeira's own library/configurat
 1. Establish a maintained overlay/patch location that is applied to the pinned Madeira checkout by its build workflow; do not hand-edit an ephemeral checkout.
 2. Inspect upstream target membership and identify the smallest safe app target insertion points.
 3. Implement a read-only readiness/build/session snapshot first.
-4. Add stable game identity mapping and duplicate-safe library reconciliation.
+4. Add stable game identity mapping and duplicate-safe library reconciliation. The initial mapping implementation is now present in the overlay; it still requires a successful overlay validation run and Madeira app compilation before it is compile-verified.
 5. Add launch requests only through Madeira's existing library/session owner.
 6. Add supported settings mapping and diagnostic-summary observation.
 7. Add focused unit/host checks, then run the Madeira build workflow.
