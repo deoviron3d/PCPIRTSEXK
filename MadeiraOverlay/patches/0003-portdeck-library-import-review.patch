@@ -44,7 +44,11 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
                 Label("Import PortDeck library", systemImage: "square.and.arrow.down")
             }
          }
-@@ -7167,0 +7168,201 @@
+@@ -7163,4 +7197,205 @@
+         guard let launchHandler = launchHandler else { return .launchBridgeUnavailable }
+         return launchHandler(entry.id) ? .submittedToMadeira : .entryUnavailable
+     }
+ }
 +
 +// MARK: - PortDeck metadata-only library import
 +
