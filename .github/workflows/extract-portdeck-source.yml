@@ -1,0 +1,125 @@
+name: Synchronize extracted PortDeck source
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - integration/madeira-engine-foundation
+    paths:
+      - 'PortDeck-0.4.zip'
+      - '.github/workflows/extract-portdeck-source.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: portdeck-source-sync-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  extract-and-sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out integration branch
+        uses: actions/checkout@v4
+        with:
+          ref: integration/madeira-engine-foundation
+          fetch-depth: 0
+
+      - name: Validate and safely extract project archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s PortDeck-0.4.zip
+          unzip -t PortDeck-0.4.zip
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import shutil
+          import stat
+
+          archive = Path("PortDeck-0.4.zip")
+          staging = Path(".portdeck-extract-staging")
+          destination = Path("PortDeck")
+
+          if staging.exists():
+              shutil.rmtree(staging)
+          staging.mkdir()
+
+          with ZipFile(archive) as zf:
+              entries = zf.infolist()
+              if not entries:
+                  raise SystemExit("The project ZIP is empty.")
+              if len(entries) > 10000:
+                  raise SystemExit("Archive contains too many entries; refusing extraction.")
+
+              total_uncompressed = sum(item.file_size for item in entries)
+              if total_uncompressed > 1_000_000_000:
+                  raise SystemExit("Archive expands beyond the 1 GB safety limit.")
+
+              seen = set()
+              for item in entries:
+                  raw = item.filename.replace("\\", "/")
+                  path = PurePosixPath(raw)
+                  mode = item.external_attr >> 16
+
+                  if path.is_absolute() or ".." in path.parts or not path.parts:
+                      raise SystemExit(f"Unsafe archive path: {item.filename!r}")
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"Symlink entry is not allowed: {item.filename!r}")
+                  normalized = str(path)
+                  if normalized in seen:
+                      raise SystemExit(f"Duplicate archive path: {item.filename!r}")
+                  seen.add(normalized)
+
+                  if "__MACOSX" in path.parts or path.name == ".DS_Store":
+                      continue
+
+                  target = staging.joinpath(*path.parts)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  if item.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      with zf.open(item) as source, target.open("wb") as output:
+                          shutil.copyfileobj(source, output)
+
+          projects = list(staging.rglob("PortDeck.xcodeproj/project.pbxproj"))
+          if len(projects) != 1:
+              raise SystemExit(
+                  f"Expected exactly one PortDeck.xcodeproj/project.pbxproj; found {len(projects)}."
+              )
+
+          project_root = projects[0].parent.parent
+          if not (project_root / "Info.plist").exists() and not any(project_root.rglob("*.swift")):
+              raise SystemExit("The extracted project does not look like a complete Xcode app source tree.")
+
+          if destination.exists():
+              shutil.rmtree(destination)
+          shutil.copytree(project_root, destination)
+          shutil.rmtree(staging)
+          print(f"Extracted and synchronized {sum(1 for p in destination.rglob('*') if p.is_file())} files.")
+          print(f"Project: {destination / 'PortDeck.xcodeproj'}")
+          PY
+
+      - name: Confirm the extracted project structure
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f PortDeck/PortDeck.xcodeproj/project.pbxproj
+          test -d PortDeck
+          find PortDeck -maxdepth 2 -type f | sort | head -80
+
+      - name: Commit the browsable source mirror
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- PortDeck
+          if git diff --cached --quiet; then
+            echo "The extracted source mirror is already up to date."
+            exit 0
+          fi
+          git commit -m "Sync extracted PortDeck source from project ZIP"
+          git push origin HEAD:integration/madeira-engine-foundation
