@@ -102,3 +102,12 @@ apply to that committed revision only, not the later uncommitted changes.
 was dispatched on that same revision; its result must be checked in Actions. It
 cannot validate the later discovery-export patch. No physical-device testing has
 been performed.
+
+
+## Progress tracking update — 2026-12-12
+
+The current planning baseline for the engine is **25% (provisional estimate)**. This is not a measured percentage and does not imply that the current overlay or runtime has passed an end-to-end build/device test. The detailed feature state and evidence above remain authoritative.
+
+Next engine acceptance work remains in Phase 1: implement and validate runtime setup/dependency handling, initialization/readiness/shutdown, supported FEX/Wine controls, per-game profiles, and diagnostics connected to Madeira's actual lifecycle. After that, continue to graphics validation and performance integration. Physical-device installation and representative game execution remain separate release gates.
+
+The engine progress tracker is maintained in `docs/MASTER_FEATURE_ROADMAP.md`. Documentation-only tracking updates do not alter Madeira source, overlay patches, build scripts, or the pinned upstream revision.
