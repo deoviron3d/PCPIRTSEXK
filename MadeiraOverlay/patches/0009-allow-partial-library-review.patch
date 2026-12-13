@@ -1,0 +1,31 @@
+diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
+index 0ea8a0b..fb70aaa 100644
+--- a/app/Madeira/Library.swift
++++ b/app/Madeira/Library.swift
+@@ -7351,15 +7351,14 @@ struct PortDeckImportReviewView: View {
+     @State private var error: String?
+ 
+     private var canImport: Bool {
+-        selections.count == payload.games.count
+-            && Set(selections.values).count == payload.games.count
++        !selections.isEmpty && Set(selections.values).count == selections.count
+     }
+ 
+     var body: some View {
+         NavigationStack {
+             List {
+                 Section {
+-                    Text("Review each PortDeck game and choose its matching existing Madeira library entry. Names are shown for your reference only; Madeira will not match games automatically.")
++                    Text("Choose an existing Madeira entry for each game you want to import. Leave other games unselected. Names are for reference only; Madeira will not match games automatically.")
+                     Text("\(payload.games.count) games • No game files or launch settings will be transferred.")
+                         .foregroundStyle(.secondary)
+                 }
+@@ -7417,7 +7416,7 @@ struct PortDeckImportReviewView: View {
+             )
+             return (game.portDeckID, madeiraID, metadata)
+         }
+-        guard associations.count == payload.games.count else { error = "Choose an existing Madeira game for every PortDeck record."; return }
++        guard !associations.isEmpty else { error = "Choose at least one existing Madeira game."; return }
+         switch associate(associations) {
+         case .associated, .alreadyAssociated:
+             dismiss()

@@ -1,0 +1,44 @@
+diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
+index 49cf3a2..02574b5 100644
+--- a/app/Madeira/Library.swift
++++ b/app/Madeira/Library.swift
+@@ -7161,11 +7161,19 @@ enum PortDeckMadeiraRuntimeManager {
+     /// Reports the running Madeira app's bundle metadata. This is not a
+     /// readiness/JIT check and does not imply that a game can launch.
+     static func snapshot(bundle: Bundle = .main) -> PortDeckMadeiraRuntimeSnapshot {
+-        let info = bundle.infoDictionary ?? [:]
+-        let displayName = info["CFBundleDisplayName"] as? String
+-        let bundleIdentifier = bundle.bundleIdentifier
+-        let marketingVersion = info["CFBundleShortVersionString"] as? String
+-        let buildNumber = info["CFBundleVersion"] as? String
++        snapshot(info: bundle.infoDictionary ?? [:], bundleIdentifier: bundle.bundleIdentifier)
++    }
++
++    /// Empty or whitespace-only fields are unknown, not valid build identity.
++    static func snapshot(info: [String: Any], bundleIdentifier: String?) -> PortDeckMadeiraRuntimeSnapshot {
++        func nonempty(_ value: String?) -> String? {
++            guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
++            return value
++        }
++        let displayName = nonempty(info["CFBundleDisplayName"] as? String) ?? nonempty(info["CFBundleName"] as? String)
++        let bundleIdentifier = nonempty(bundleIdentifier)
++        let marketingVersion = nonempty(info["CFBundleShortVersionString"] as? String)
++        let buildNumber = nonempty(info["CFBundleVersion"] as? String)
+         let complete = bundleIdentifier != nil && marketingVersion != nil && buildNumber != nil
+         return PortDeckMadeiraRuntimeSnapshot(
+             status: complete ? .hostAvailable : .versionMetadataIncomplete,
+@@ -7519,6 +7527,14 @@ struct PortDeckMadeiraReadinessSection: View {
+ 
+     var body: some View {
+         Section("Madeira readiness") {
++            let identity = PortDeckMadeiraRuntimeManager.snapshot()
++            LabeledContent("Madeira version", value: identity.marketingVersion ?? "Unknown")
++            LabeledContent("Madeira build", value: identity.buildNumber ?? "Unknown")
++            LabeledContent("Bundle identifier", value: identity.bundleIdentifier ?? "Unknown")
++            LabeledContent("Pinned source", value: identity.sourceRevision)
++                .font(.footnote).textSelection(.enabled)
++            Text("Build identity does not establish runtime readiness or game compatibility.")
++                .font(.footnote).foregroundStyle(.secondary)
+             LabeledContent("Debugger signing", value: !snapshot.signingStatusKnown ? "Unknown" : (snapshot.debuggerCanAttach ? "Available" : "Unavailable"))
+             LabeledContent("Debugger attached", value: snapshot.debuggerAttached ? "Yes" : "No")
+             LabeledContent("Increased memory", value: snapshot.increasedMemoryAvailable ? "Available" : "Unavailable")

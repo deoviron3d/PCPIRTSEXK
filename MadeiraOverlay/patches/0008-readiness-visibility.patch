@@ -1,0 +1,48 @@
+diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
+index 5970533..0ea8a0b 100644
+--- a/app/Madeira/Library.swift
++++ b/app/Madeira/Library.swift
+@@ -7437,6 +7437,7 @@ struct PortDeckImportReviewView: View {
+ /// Read-only view of Madeira's own signing, JIT setup, and device capabilities.
+ /// These values are observations, not a promise that a game can launch.
+ struct PortDeckMadeiraReadinessSnapshot: Equatable {
++    let signingStatusKnown: Bool
+     let debuggerCanAttach: Bool
+     let debuggerAttached: Bool
+     let increasedMemoryAvailable: Bool
+@@ -7468,6 +7469,7 @@ enum PortDeckMadeiraReadinessManager {
+         let signing = SigningStatus.current
+         let jit = JITCoordinator.shared
+         return PortDeckMadeiraReadinessSnapshot(
++            signingStatusKnown: signing.known,
+             debuggerCanAttach: signing.debuggable,
+             debuggerAttached: isDebuggerAttached(),
+             increasedMemoryAvailable: entitlements.increasedMemory,
+@@ -7490,13 +7492,14 @@ struct PortDeckMadeiraReadinessSection: View {
+ 
+     var body: some View {
+         Section("Madeira readiness") {
+-            LabeledContent("Debugger signing", value: snapshot.debuggerCanAttach ? "Available" : "Unavailable")
++            LabeledContent("Debugger signing", value: !snapshot.signingStatusKnown ? "Unknown" : (snapshot.debuggerCanAttach ? "Available" : "Unavailable"))
+             LabeledContent("Debugger attached", value: snapshot.debuggerAttached ? "Yes" : "No")
+             LabeledContent("Increased memory", value: snapshot.increasedMemoryAvailable ? "Available" : "Unavailable")
+             LabeledContent("Extended virtual addressing", value: snapshot.extendedVirtualAddressingAvailable ? "Available" : "Unavailable")
+             LabeledContent("StikDebug", value: snapshot.stikDebugAvailable ? "Available" : "Unavailable")
+             LabeledContent("Pairing file", value: snapshot.pairingFileImported ? "Imported" : "Not imported")
+             LabeledContent("Selected JIT method", value: snapshot.selectedJITMethod)
++            Button("Refresh readiness") { refresh() }
+             if snapshot.jitSetupBusy {
+                 LabeledContent("JIT setup", value: "In progress")
+             }
+diff --git a/app/Madeira/SettingsPages.swift b/app/Madeira/SettingsPages.swift
+index 646eb05..9ef144f 100644
+--- a/app/Madeira/SettingsPages.swift
++++ b/app/Madeira/SettingsPages.swift
+@@ -96,6 +96,7 @@ struct SettingsPagesList: View {
+     var body: some View {
+         Form {
+             Section { LibraryStatus().listRowBackground(Color.clear) }
++            PortDeckMadeiraReadinessSection()
+             ForEach(Array(SettingsPages.groups.enumerated()), id: \.offset) { _, group in
+                 let pages = group.1.filter(\.shown)
+                 if !pages.isEmpty {

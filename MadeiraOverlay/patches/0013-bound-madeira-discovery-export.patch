@@ -1,0 +1,32 @@
+diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
+index 02574b5..69b1c16 100644
+--- a/app/Madeira/Library.swift
++++ b/app/Madeira/Library.swift
+@@ -7621,12 +7621,15 @@ struct PortDeckDiscoverySnapshot: Encodable {
+     let formatVersion = 1
+     let games: [Game]
+ 
++    static let maximumBytes = 5 * 1024 * 1024
++
+     enum ExportError: LocalizedError {
+-        case empty, invalid
++        case empty, invalid, payloadTooLarge
+         var errorDescription: String? {
+             switch self {
+             case .empty: return "The Madeira library contains no exportable games."
+             case .invalid: return "The Madeira library is too large or contains invalid or duplicate game identities."
++            case .payloadTooLarge: return "The Madeira snapshot exceeds PortDeck's 5 MiB import limit. Reduce the exported library or long game titles and try again."
+             }
+         }
+     }
+@@ -7647,7 +7650,9 @@ struct PortDeckDiscoverySnapshot: Encodable {
+     func encodedData() throws -> Data {
+         let encoder = JSONEncoder()
+         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+-        return try encoder.encode(self)
++        let data = try encoder.encode(self)
++        guard data.count <= Self.maximumBytes else { throw ExportError.payloadTooLarge }
++        return data
+     }
+ }
+ // END MADEIRA DISCOVERY EXPORT CONTRACT

@@ -1,0 +1,137 @@
+diff --git a/app/Madeira/ContentView.swift b/app/Madeira/ContentView.swift
+index b98df93..9dba32a 100644
+--- a/app/Madeira/ContentView.swift
++++ b/app/Madeira/ContentView.swift
+@@ -1299,6 +1299,7 @@ struct ContentView: View {
+     /// replaces both bodies below, and a running library session gets the
+     /// full-screen `sessionBody`.
+     @ObservedObject private var library = LibraryModel.shared
++    @ObservedObject private var portDeckLaunch = PortDeckLaunchRouter.shared
+     /// "Use New Interface" (actionButtons) applies at the next start.
+     @State private var showFrontendRestart = false
+ 
+@@ -1338,6 +1339,40 @@ struct ContentView: View {
+             // under the title, the buttons and the search field behind a
+             // progressive blur (as in the App Store), with no hard edge.
+             .toolbarBackground(library.enabled && !Self.systemScrollEdge ? .visible : .automatic, for: .navigationBar)
++            // URLs can be sent by any app. Never launch without confirmation.
++            .alert("PortDeck launch request", isPresented: Binding(
++                get: { portDeckLaunch.pendingID != nil },
++                set: { if !$0 { portDeckLaunch.pendingID = nil } }
++            )) {
++                if let id = portDeckLaunch.pendingID,
++                   library.enabled, library.current == nil,
++                   library.entries.filter({ $0.portDeckID == id }).count == 1 {
++                    Button("Play in Madeira") {
++                        portDeckLaunch.pendingID = nil
++                        switch PortDeckMadeiraLibraryAdapter.requestLaunch(portDeckID: id) {
++                        case .submittedToMadeira:
++                            LogStore.shared.log("[portdeck] confirmed request submitted to Madeira launch flow")
++                        case .gameNotAssociated, .ambiguousAssociation, .entryUnavailable, .launchBridgeUnavailable:
++                            LogStore.shared.log("[portdeck] confirmed request could not be submitted", level: .error)
++                            library.error = "Madeira could not submit this launch request. Check the game association and try again."
++                        }
++                    }
++                }
++                Button("Cancel", role: .cancel) { portDeckLaunch.pendingID = nil }
++            } message: {
++                if let id = portDeckLaunch.pendingID {
++                    let matches = library.entries.filter { $0.portDeckID == id }
++                    if matches.count != 1 {
++                        Text("This game is not uniquely associated with a Madeira entry. Import and review the PortDeck library in Madeira first.")
++                    } else if !library.enabled {
++                        Text("Enable Madeira's library interface and try again.")
++                    } else if library.current != nil {
++                        Text("A Madeira session is already running. End it before requesting another game.")
++                    } else {
++                        Text("Play \(matches[0].title) in Madeira? JIT and other launch checks still apply.")
++                    }
++                }
++            }
+             // A second session cannot start in this process; offer to close Madeira.
+             .alert("Restart Madeira", isPresented: Binding(get: { library.restartNotice != nil },
+                                                             set: { if !$0 { library.restartNotice = nil } })) {
+diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
+index 8824de5..4db55ca 100644
+--- a/app/Madeira/Library.swift
++++ b/app/Madeira/Library.swift
+@@ -7170,6 +7170,7 @@ enum PortDeckMadeiraRuntimeManager {
+ enum PortDeckMadeiraLaunchRequestResult: Equatable {
+     case submittedToMadeira
+     case gameNotAssociated
++    case ambiguousAssociation
+     case entryUnavailable
+     case launchBridgeUnavailable
+ }
+@@ -7184,9 +7185,9 @@ extension PortDeckMadeiraLibraryAdapter {
+     /// request was handed to Madeira; JIT/preflight/session success is reported
+     /// by Madeira's own UI and session lifecycle, not inferred here.
+     static func requestLaunch(portDeckID: UUID) -> PortDeckMadeiraLaunchRequestResult {
+-        guard let entry = LibraryModel.shared.entries.first(where: { $0.portDeckID == portDeckID }) else {
+-            return .gameNotAssociated
+-        }
++        let matches = LibraryModel.shared.entries.filter { $0.portDeckID == portDeckID }
++        guard !matches.isEmpty else { return .gameNotAssociated }
++        guard matches.count == 1, let entry = matches.first else { return .ambiguousAssociation }
+         guard let launchHandler = launchHandler else { return .launchBridgeUnavailable }
+         return launchHandler(entry.id) ? .submittedToMadeira : .entryUnavailable
+     }
+@@ -7511,3 +7512,45 @@ struct PortDeckMadeiraReadinessSection: View {
+         snapshot = PortDeckMadeiraReadinessManager.snapshot()
+     }
+ }
++
++// BEGIN PORTDECK LAUNCH LINK CONTRACT
++// A link contains only an external UUID; never an executable or launch options.
++enum PortDeckLaunchLink {
++    static func gameID(_ url: URL) -> UUID? {
++        guard url.absoluteString.utf8.count <= 256,
++              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
++              parts.scheme?.lowercased() == "madeira",
++              parts.host?.lowercased() == "portdeck",
++              parts.user == nil, parts.password == nil, parts.port == nil,
++              parts.fragment == nil, parts.percentEncodedPath == "/play",
++              let query = parts.queryItems, query.count == 1,
++              query[0].name == "id", let value = query[0].value,
++              let id = UUID(uuidString: value),
++              id.uuidString.lowercased() == value.lowercased() else { return nil }
++        return id
++    }
++}
++// END PORTDECK LAUNCH LINK CONTRACT
++
++/// Incoming custom URLs are not authenticated. Queue one and require a user
++/// confirmation in the Madeira UI before entering its own launch flow.
++@MainActor
++final class PortDeckLaunchRouter: ObservableObject {
++    static let shared = PortDeckLaunchRouter()
++    @Published var pendingID: UUID?
++
++    func handle(_ url: URL) -> Bool {
++        guard url.scheme?.lowercased() == "madeira", url.host?.lowercased() == "portdeck" else { return false }
++        guard let id = PortDeckLaunchLink.gameID(url) else {
++            LogStore.shared.log("[portdeck] rejected malformed launch request", level: .error)
++            return true
++        }
++        if pendingID == nil {
++            pendingID = id
++            LogStore.shared.log("[portdeck] launch request awaiting confirmation")
++        } else {
++            LogStore.shared.log("[portdeck] ignored launch request while another awaits confirmation", level: .error)
++        }
++        return true
++    }
++}
+diff --git a/app/Madeira/MadeiraApp.swift b/app/Madeira/MadeiraApp.swift
+index 1043715..e7c8de3 100644
+--- a/app/Madeira/MadeiraApp.swift
++++ b/app/Madeira/MadeiraApp.swift
+@@ -46,7 +46,7 @@ struct MadeiraApp: App {
+                 // else a shared game setup (a .madeirasetup file or madeira://setup?d=..., GameSetupShare.swift),
+                 // else madeira://play?exe=... (Home Screen shortcuts, SavesAndShortcuts.swift).
+                 .onOpenURL { url in
+-                    if JITNetworkShortcut.shared.handle(url) || GameSetupInbox.shared.handle(url) { return }
++                    if PortDeckLaunchRouter.shared.handle(url) || JITNetworkShortcut.shared.handle(url) || GameSetupInbox.shared.handle(url) { return }
+                     ShortcutRouter.shared.handle(url)
+                 }
+         }

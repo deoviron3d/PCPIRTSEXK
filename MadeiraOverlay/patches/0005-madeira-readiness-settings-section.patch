@@ -1,0 +1,49 @@
+diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
+--- a/app/Madeira/Library.swift
++++ b/app/Madeira/Library.swift
+@@ -3517,3 +3517,4 @@
+             if settingsShow("ready to play", "JIT", "Memory+", "StikDebug", "status") {
+                 Section { LibraryStatus().listRowBackground(Color.clear) }
++                PortDeckMadeiraReadinessSection()
+             }
+@@ -7472,1 +7472,40 @@
+ }
++
++// MARK: - PortDeck Madeira readiness presentation
++
++struct PortDeckMadeiraReadinessSection: View {
++    @Environment(\.scenePhase) private var scenePhase
++    @State private var snapshot = PortDeckMadeiraReadinessManager.snapshot()
++
++    var body: some View {
++        Section("Madeira readiness") {
++            LabeledContent("Debugger signing", value: snapshot.debuggerCanAttach ? "Available" : "Unavailable")
++            LabeledContent("Debugger attached", value: snapshot.debuggerAttached ? "Yes" : "No")
++            LabeledContent("Increased memory", value: snapshot.increasedMemoryAvailable ? "Available" : "Unavailable")
++            LabeledContent("Extended virtual addressing", value: snapshot.extendedVirtualAddressingAvailable ? "Available" : "Unavailable")
++            LabeledContent("StikDebug", value: snapshot.stikDebugAvailable ? "Available" : "Unavailable")
++            LabeledContent("Pairing file", value: snapshot.pairingFileImported ? "Imported" : "Not imported")
++            LabeledContent("Selected JIT method", value: snapshot.selectedJITMethod)
++            if snapshot.jitSetupBusy {
++                LabeledContent("JIT setup", value: "In progress")
++            }
++            if let status = snapshot.jitSetupStatus, !status.isEmpty {
++                Text(status).font(.footnote).foregroundStyle(.secondary)
++            }
++            if let error = snapshot.jitSetupError, !error.isEmpty {
++                Text(error).font(.footnote).foregroundStyle(.red)
++            }
++            if let blocker = snapshot.jitBlocker {
++                Text(blocker).font(.footnote).foregroundStyle(.secondary)
++            }
++        }
++        .onAppear { refresh() }
++        .onChange(of: scenePhase) { _, phase in
++            if phase == .active { refresh() }
++        }
++    }
++
++    @MainActor private func refresh() {
++        snapshot = PortDeckMadeiraReadinessManager.snapshot()
++    }
++}

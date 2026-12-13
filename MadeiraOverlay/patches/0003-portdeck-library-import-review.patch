@@ -1,0 +1,37 @@
+diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
+--- a/app/Madeira/Library.swift
++++ b/app/Madeira/Library.swift
+@@ -3319,2 +3319,4 @@
+     @State private var browser = false
++    @State private var importPortDeckLibrary = false
++    @State private var portDeckImportReview: PortDeckImportReview?
+     @State private var selected: LibraryEntry?
+@@ -3420,2 +3423,22 @@
+         .modifier(GameSetupInboxPresenter())
++        .fileImporter(isPresented: $importPortDeckLibrary, allowedContentTypes: [.json]) { result in
++            do {
++                let url = try result.get()
++                let access = url.startAccessingSecurityScopedResource()
++                defer { if access { url.stopAccessingSecurityScopedResource() } }
++                let values = try url.resourceValues(forKeys: [.fileSizeKey])
++                guard (values.fileSize ?? Int.max) <= 10 * 1024 * 1024 else {
++                    throw PortDeckLibraryImportError.payloadTooLarge
++                }
++                let data = try Data(contentsOf: url)
++                portDeckImportReview = PortDeckImportReview(payload: try PortDeckLibraryImport.decode(data))
++            } catch {
++                model.error = "PortDeck library import failed: " + error.localizedDescription
++            }
++        }
++        .sheet(item: $portDeckImportReview) { review in
++            PortDeckImportReviewView(payload: review.payload, entries: model.entries) { associations in
++                model.associatePortDeckGames(associations)
++            }
++        }
+         .fullScreenCover(isPresented: $onboarding.presented) { OnboardingView() }
+@@ -3478,2 +3509,5 @@
+             } label: { Label("Library options", systemImage: "line.3.horizontal.decrease") }
++            Button { importPortDeckLibrary = true } label: {
++                Label("Import PortDeck library", systemImage: "square.and.arrow.down")
++            }
+         }

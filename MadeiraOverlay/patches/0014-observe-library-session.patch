@@ -1,0 +1,112 @@
+diff --git a/app/Madeira/ContentView.swift b/app/Madeira/ContentView.swift
+index 9dba32a..ed7fade 100644
+--- a/app/Madeira/ContentView.swift
++++ b/app/Madeira/ContentView.swift
+@@ -1300,6 +1300,17 @@ struct ContentView: View {
+     /// full-screen `sessionBody`.
+     @ObservedObject private var library = LibraryModel.shared
+     @ObservedObject private var portDeckLaunch = PortDeckLaunchRouter.shared
++    /// Avoid submitting another request while Madeira is already starting a
++    /// library session or waiting for the user to resolve a launch notice.
++    private var portDeckLaunchAvailable: Bool {
++        library.enabled && PortDeckLibrarySessionState.resolve(
++            hasCurrent: library.current != nil,
++            launching: library.launching,
++            hasPreparation: library.preparing != nil,
++            startingJIT: library.startingJIT != nil,
++            actionRequired: library.error != nil || library.restartNotice != nil || library.jitNotice != nil || library.cloudNotice != nil
++        ) == .idle
++    }
+     /// "Use New Interface" (actionButtons) applies at the next start.
+     @State private var showFrontendRestart = false
+ 
+@@ -1345,7 +1356,7 @@ struct ContentView: View {
+                 set: { if !$0 { portDeckLaunch.pendingID = nil } }
+             )) {
+                 if let id = portDeckLaunch.pendingID,
+-                   library.enabled, library.current == nil,
++                   portDeckLaunchAvailable,
+                    library.entries.filter({ $0.portDeckID == id }).count == 1 {
+                     Button("Play in Madeira") {
+                         portDeckLaunch.pendingID = nil
+@@ -1366,8 +1377,8 @@ struct ContentView: View {
+                         Text("This game is not uniquely associated with a Madeira entry. Import and review the PortDeck library in Madeira first.")
+                     } else if !library.enabled {
+                         Text("Enable Madeira's library interface and try again.")
+-                    } else if library.current != nil {
+-                        Text("A Madeira session is already running. End it before requesting another game.")
++                    } else if !portDeckLaunchAvailable {
++                        Text("Madeira is already preparing or handling a session or launch notice. Finish or dismiss it before trying again.")
+                     } else {
+                         Text("Play \(matches[0].title) in Madeira? JIT and other launch checks still apply.")
+                     }
+@@ -1421,7 +1432,8 @@ struct ContentView: View {
+                 logStore.log("[build] \(BuildStamp.text)")
+                 DeviceDiagnostics.logStartup()
+                 PortDeckMadeiraLibraryAdapter.launchHandler = { madeiraEntryID in
+-                    guard let entry = LibraryModel.shared.entries.first(where: { $0.id == madeiraEntryID }) else { return false }
++                    guard self.portDeckLaunchAvailable,
++                          let entry = LibraryModel.shared.entries.first(where: { $0.id == madeiraEntryID }) else { return false }
+                     self.launchLibraryEntry(entry)
+                     return true
+                 }
+diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
+index 69b1c16..53a256d 100644
+--- a/app/Madeira/Library.swift
++++ b/app/Madeira/Library.swift
+@@ -7519,15 +7519,55 @@ enum PortDeckMadeiraReadinessManager {
+     }
+ }
+ 
++// BEGIN PORTDECK LIBRARY SESSION STATE CONTRACT
++/// Observes only Madeira's library-session UI state. An active session is not
++/// proof that Wine, rendering, or a game started successfully.
++enum PortDeckLibrarySessionState: Equatable {
++    case idle, preparing, starting, active, actionRequired
++
++    static func resolve(hasCurrent: Bool, launching: Bool, hasPreparation: Bool,
++                        startingJIT: Bool, actionRequired: Bool) -> Self {
++        if hasCurrent { return launching ? .starting : .active }
++        if actionRequired { return .actionRequired }
++        if hasPreparation || startingJIT || launching { return .preparing }
++        return .idle
++    }
++
++    var label: String {
++        switch self {
++        case .idle: return "No library session"
++        case .preparing: return "Preparing a request"
++        case .starting: return "Starting a session"
++        case .active: return "Library session active"
++        case .actionRequired: return "Action needed in Madeira"
++        }
++    }
++}
++// END PORTDECK LIBRARY SESSION STATE CONTRACT
++
+ // MARK: - PortDeck Madeira readiness presentation
+ 
+ struct PortDeckMadeiraReadinessSection: View {
+     @Environment(\.scenePhase) private var scenePhase
++    @ObservedObject private var library = LibraryModel.shared
+     @State private var snapshot = PortDeckMadeiraReadinessManager.snapshot()
+ 
++    private var sessionState: PortDeckLibrarySessionState {
++        PortDeckLibrarySessionState.resolve(
++            hasCurrent: library.current != nil,
++            launching: library.launching,
++            hasPreparation: library.preparing != nil,
++            startingJIT: library.startingJIT != nil,
++            actionRequired: library.error != nil || library.restartNotice != nil || library.jitNotice != nil || library.cloudNotice != nil
++        )
++    }
++
+     var body: some View {
+         Section("Madeira readiness") {
+             let identity = PortDeckMadeiraRuntimeManager.snapshot()
++            LabeledContent("Library session", value: sessionState.label)
++            Text("Library session state is observational; it does not confirm a game or graphics started successfully.")
++                .font(.footnote).foregroundStyle(.secondary)
+             LabeledContent("Madeira version", value: identity.marketingVersion ?? "Unknown")
+             LabeledContent("Madeira build", value: identity.buildNumber ?? "Unknown")
+             LabeledContent("Bundle identifier", value: identity.bundleIdentifier ?? "Unknown")

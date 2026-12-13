@@ -1,0 +1,19 @@
+diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
+index 4db55ca..5970533 100644
+--- a/app/Madeira/Library.swift
++++ b/app/Madeira/Library.swift
+@@ -7238,6 +7238,14 @@ struct PortDeckLibraryImport: Decodable {
+         let lastPlayed: String?
+     }
+ 
++    private static func isValidISO8601(_ value: String) -> Bool {
++        let formatter = ISO8601DateFormatter()
++        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
++        if formatter.date(from: value) != nil { return true }
++        formatter.formatOptions = [.withInternetDateTime]
++        return formatter.date(from: value) != nil
++    }
++
+     static func decode(_ data: Data) throws -> PortDeckLibraryImport {
+         guard data.count <= 10 * 1024 * 1024 else { throw PortDeckLibraryImportError.payloadTooLarge }
+         let value = try JSONDecoder().decode(PortDeckLibraryImport.self, from: data)

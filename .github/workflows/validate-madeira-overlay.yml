@@ -1,0 +1,93 @@
+name: Validate Madeira integration overlay
+
+on:
+  push:
+    paths:
+      - 'MadeiraOverlay/**'
+      - 'PortDeck/Sources/Core/MadeiraLibraryExport.swift'
+      - '.github/workflows/validate-madeira-overlay.yml'
+  pull_request:
+    paths:
+      - 'MadeiraOverlay/**'
+      - 'PortDeck/Sources/Core/MadeiraLibraryExport.swift'
+      - '.github/workflows/validate-madeira-overlay.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-overlay:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out PortDeck integration branch
+        uses: actions/checkout@v4
+
+      - name: Check out pinned Madeira source
+        env:
+          MADEIRA_REVISION: fbad430410b4075192166172447c859714726de9
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none https://github.com/willfaust/Madeira.git Madeira
+          git -C Madeira checkout --detach "$MADEIRA_REVISION"
+          test "$(git -C Madeira rev-parse HEAD)" = "$MADEIRA_REVISION"
+
+      - name: Apply overlay patches in order
+        run: |
+          set -euo pipefail
+          bash MadeiraOverlay/apply.sh Madeira
+          grep -q 'enum PortDeckMadeiraLibraryAdapter' Madeira/app/Madeira/Library.swift
+          grep -q 'LibraryModel.shared.entries.map' Madeira/app/Madeira/Library.swift
+          grep -q 'enum PortDeckMadeiraRuntimeManager' Madeira/app/Madeira/Library.swift
+          grep -q 'func requestLaunch(portDeckID:' Madeira/app/Madeira/Library.swift
+          grep -q 'PortDeckMadeiraLibraryAdapter.launchHandler' Madeira/app/Madeira/ContentView.swift
+          grep -q 'self.launchLibraryEntry(entry)' Madeira/app/Madeira/ContentView.swift
+          grep -q 'CFBundleShortVersionString' Madeira/app/Madeira/Library.swift
+          grep -q 'fbad430410b4075192166172447c859714726de9' Madeira/app/Madeira/Library.swift
+          grep -q 'struct PortDeckLibraryImport: Decodable' Madeira/app/Madeira/Library.swift
+          grep -q 'PortDeckLibraryImport.read(from: url)' Madeira/app/Madeira/Library.swift
+          grep -q 'guard value.formatVersion == 1' Madeira/app/Madeira/Library.swift
+          grep -q 'func associatePortDeckGames' Madeira/app/Madeira/Library.swift
+          grep -q 'struct PortDeckImportedMetadata: Codable' Madeira/app/Madeira/Library.swift
+          grep -q 'portDeckMetadata = association.metadata' Madeira/app/Madeira/Library.swift
+          grep -q 'PortDeckImportReviewView' Madeira/app/Madeira/Library.swift
+          grep -q 'Import PortDeck library' Madeira/app/Madeira/Library.swift
+          grep -q '10 \* 1024 \* 1024' Madeira/app/Madeira/Library.swift
+
+          grep -q 'enum PortDeckMadeiraReadinessManager' Madeira/app/Madeira/Library.swift
+          grep -q 'debuggerCanAttach: signing.debuggable' Madeira/app/Madeira/Library.swift
+          grep -q 'isDebuggerAttached()' Madeira/app/Madeira/Library.swift
+
+      - name: Set up Swift for syntax validation
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.0"
+
+      - name: Parse patched Madeira Swift sources
+        run: |
+          set -euo pipefail
+          swiftc -frontend -parse Madeira/app/Madeira/Library.swift Madeira/app/Madeira/ContentView.swift Madeira/app/Madeira/MadeiraApp.swift Madeira/app/Madeira/SettingsPages.swift
+
+      - name: Test launch link validation
+        run: bash MadeiraOverlay/tests/test_launch_link.sh Madeira
+
+      - name: Test library importer
+        run: bash MadeiraOverlay/tests/test_library_import.sh Madeira
+
+      - name: Test association conflict and persistence behavior
+        run: bash MadeiraOverlay/tests/test_associations.sh Madeira
+
+      - name: Test Madeira discovery export contract
+        run: bash MadeiraOverlay/tests/test_discovery_export.sh Madeira
+
+      - name: Test PortDeck export and Madeira importer round trip
+        run: bash MadeiraOverlay/tests/test_roundtrip_contract.sh Madeira
+
+      - name: Test PortDeck discovery import contract
+        run: bash MadeiraOverlay/tests/test_portdeck_discovery.sh
+
+      - name: Test Madeira runtime identity
+        run: bash MadeiraOverlay/tests/test_runtime_identity.sh Madeira
+
+      - name: Test observed library session state mapping
+        run: bash MadeiraOverlay/tests/test_library_session.sh Madeira
