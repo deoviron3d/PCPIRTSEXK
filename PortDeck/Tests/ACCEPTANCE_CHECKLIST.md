@@ -4,6 +4,10 @@ Run the automated static checks with `Tools/validate_project.sh`, then complete 
 
 ## Library and runtime safety
 - [ ] Add, relaunch, search, play, edit settings, and remove a library entry.
+- [ ] From an empty library, use the Add a game button. Confirm cancellation leaves the library unchanged.
+- [ ] Attempt to remove a game, cancel the confirmation, then confirm removal; verify its game files and saves remain untouched.
+- [ ] Simulate a library write failure: adding or editing stays open and reports an error, while the visible library and touch layout remain unchanged.
+- [ ] Open an unreadable library fixture and confirm the unavailable state appears, adding/importing is disabled, and the original file is not overwritten.
 - [ ] Confirm a missing runtime shows an actionable error and never opens the demo renderer.
 - [ ] Confirm hand-off runtimes show their hand-off instructions and cannot be started as embedded cores.
 - [ ] Confirm native framework load/start failures stop the partial session and release scoped file access.

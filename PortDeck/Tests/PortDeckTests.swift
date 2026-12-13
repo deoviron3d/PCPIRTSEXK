@@ -3,6 +3,69 @@ import Foundation
 @testable import PortDeck
 
 final class PortDeckTests: XCTestCase {
+    func testLibraryMutationsPersistAndRemoveLayoutOnlyAfterSuccess() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("library.json")
+        let store = LibraryStore(fileURL: file)
+        var game = GameEntry(title: "Game", runtimeID: "demo")
+        let layoutKey = "touchLayout." + game.id.uuidString
+        defer { UserDefaults.standard.removeObject(forKey: layoutKey) }
+        XCTAssertTrue(store.add(game))
+        XCTAssertEqual(LibraryStore(fileURL: file).games, [game])
+        game.title = "Updated"
+        XCTAssertTrue(store.update(game))
+        XCTAssertEqual(LibraryStore(fileURL: file).games, [game])
+        UserDefaults.standard.set("layout", forKey: layoutKey)
+        XCTAssertTrue(store.remove(id: game.id))
+        XCTAssertTrue(store.games.isEmpty)
+        XCTAssertTrue(LibraryStore(fileURL: file).games.isEmpty)
+        XCTAssertNil(UserDefaults.standard.object(forKey: layoutKey))
+    }
+
+    func testLibraryWriteFailuresDoNotPublishOrRemoveTouchLayout() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("library.json")
+        let store = LibraryStore(fileURL: file)
+        let original = GameEntry(title: "Original", runtimeID: "demo")
+        XCTAssertTrue(store.add(original))
+        let layoutKey = "touchLayout." + original.id.uuidString
+        defer { UserDefaults.standard.removeObject(forKey: layoutKey) }
+        UserDefaults.standard.set("layout", forKey: layoutKey)
+        try FileManager.default.removeItem(at: dir)
+        var changed = original
+        changed.title = "Unsaved"
+        XCTAssertFalse(store.update(changed))
+        XCTAssertEqual(store.games, [original])
+        XCTAssertNotNil(store.persistenceError)
+        XCTAssertFalse(store.add(GameEntry(title: "Unsaved", runtimeID: "demo")))
+        XCTAssertEqual(store.games, [original])
+        XCTAssertFalse(store.remove(id: original.id))
+        XCTAssertEqual(store.games, [original])
+        XCTAssertEqual(UserDefaults.standard.string(forKey: layoutKey), "layout")
+    }
+
+    func testUnreadableLibraryCannotBeOverwrittenByNormalMutations() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("library.json")
+        let originalData = Data("not a valid library".utf8)
+        try originalData.write(to: file)
+        let store = LibraryStore(fileURL: file)
+        XCTAssertTrue(store.libraryReadFailed)
+        store.clearPersistenceError()
+        let game = GameEntry(title: "Game", runtimeID: "demo")
+        XCTAssertFalse(store.add(game))
+        XCTAssertFalse(store.update(game))
+        XCTAssertFalse(store.remove(id: game.id))
+        XCTAssertEqual(try Data(contentsOf: file), originalData)
+        XCTAssertTrue(store.games.isEmpty)
+    }
+
     func testMadeiraDiscoveryRequiresReviewAndPreservesExistingMetadata() throws {
         let madeira = UUID(), portDeck = UUID()
         let raw = """

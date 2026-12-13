@@ -11,6 +11,7 @@ struct LibraryView: View {
     @State private var favoritesOnly = false
     @State private var selectedCategory = "All categories"
     @State private var editingGame: GameEntry?
+    @State private var deletingGame: GameEntry?
     @State private var isExportingLibrary = false
     @State private var showExportConfirmation = false
     @State private var exportDocument: MadeiraLibraryExportDocument?
@@ -37,7 +38,9 @@ struct LibraryView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if library.games.isEmpty {
+                if library.libraryReadFailed {
+                    libraryUnavailableState
+                } else if library.games.isEmpty {
                     emptyState
                 } else {
                     List {
@@ -83,9 +86,9 @@ struct LibraryView: View {
                                         Label("Edit game details", systemImage: "pencil")
                                     }
                                     Button(role: .destructive) {
-                                        library.remove(id: game.id)
+                                        deletingGame = game
                                     } label: {
-                                        Label("Delete", systemImage: "trash")
+                                        Label("Remove from library", systemImage: "trash")
                                     }
                                 }
                                 .contextMenu {
@@ -103,9 +106,9 @@ struct LibraryView: View {
                                               systemImage: game.isFavorite ? "star.slash" : "star")
                                     }
                                     Button(role: .destructive) {
-                                        library.remove(id: game.id)
+                                        deletingGame = game
                                     } label: {
-                                        Label("Delete", systemImage: "trash")
+                                        Label("Remove from library", systemImage: "trash")
                                     }
                                 }
                                 }
@@ -162,6 +165,21 @@ struct LibraryView: View {
             )) {
                 Button("OK") { madeiraImportError = nil }
             } message: { Text(madeiraImportError ?? "") }
+            .confirmationDialog("Remove game from library?", isPresented: Binding(
+                get: { deletingGame != nil }, set: { if !$0 { deletingGame = nil } }
+            ), titleVisibility: .visible) {
+                if let game = deletingGame {
+                    Button("Remove from library", role: .destructive) {
+                        library.remove(id: game.id)
+                        deletingGame = nil
+                    }
+                }
+                Button("Cancel", role: .cancel) { deletingGame = nil }
+            } message: {
+                if let game = deletingGame {
+                    Text("Remove \(game.title)? This removes its PortDeck entry and touch layout, but does not delete game files or saves.")
+                }
+            }
             .confirmationDialog("Export library for Madeira?", isPresented: $showExportConfirmation, titleVisibility: .visible) {
                 Button("Export") { exportLibrary() }
                 Button("Cancel", role: .cancel) {}
@@ -174,11 +192,13 @@ struct LibraryView: View {
                         .accessibilityLabel("Game management")
                     Button { importingMadeira = true } label: { Image(systemName: "square.and.arrow.down") }
                         .accessibilityLabel("Import Madeira library snapshot")
+                        .disabled(library.libraryReadFailed)
                     Button { showExportConfirmation = true } label: { Image(systemName: "square.and.arrow.up") }
                         .accessibilityLabel("Export library for Madeira")
                         .disabled(library.games.isEmpty)
                     Button { showAdd = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Add game")
+                        .disabled(library.libraryReadFailed)
                 }
             }
             .sheet(isPresented: $showAdd) { AddGameView() }
@@ -219,16 +239,33 @@ struct LibraryView: View {
         }
     }
 
+    private var libraryUnavailableState: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 44)).foregroundColor(.orange)
+            Text("Library unavailable").font(.headline)
+            Text("The saved library could not be read. It has not been overwritten. Restore the library from a backup before making changes.")
+                .font(.subheadline).foregroundColor(.secondary).multilineTextAlignment(.center)
+            Text("A recovery copy was saved when possible.")
+                .font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center)
+        }
+        .padding(32)
+    }
+
     private var emptyState: some View {
         VStack(spacing: 10) {
             Image(systemName: "gamecontroller")
                 .font(.system(size: 44))
                 .foregroundColor(.secondary)
             Text("No games yet").font(.headline)
-            Text("Tap + to add a game folder and choose which core runs it.")
+            Text("Add a game folder or file and choose how you want to play it.")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
+            Button { showAdd = true } label: {
+                Label("Add a game", systemImage: "plus")
+            }
+            .buttonStyle(.borderedProminent)
         }
         .padding(32)
     }
@@ -283,6 +320,7 @@ struct AddGameView: View {
     @State private var bookmark: Data?
     @State private var pickedName: String?
     @State private var picking = false
+    @State private var viewError: String?
 
     private var descriptor: RuntimeDescriptor? { RuntimeRegistry.descriptor(for: runtimeID) }
 
@@ -336,13 +374,24 @@ struct AddGameView: View {
                 }
             }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.folder, .item]) { result in
-                guard case .success(let url) = result else { return }
-                let ok = url.startAccessingSecurityScopedResource()
-                defer { if ok { url.stopAccessingSecurityScopedResource() } }
-                bookmark = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
-                pickedName = url.lastPathComponent
-                if title.isEmpty { title = url.deletingPathExtension().lastPathComponent }
+                do {
+                    let url = try result.get()
+                    let ok = url.startAccessingSecurityScopedResource()
+                    defer { if ok { url.stopAccessingSecurityScopedResource() } }
+                    let newBookmark = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+                    bookmark = newBookmark
+                    pickedName = url.lastPathComponent
+                    if title.isEmpty { title = url.deletingPathExtension().lastPathComponent }
+                } catch {
+                    let nsError = error as NSError
+                    if nsError.domain != NSCocoaErrorDomain || nsError.code != NSUserCancelledError {
+                        viewError = "The selected item could not be saved: \(error.localizedDescription)"
+                    }
+                }
             }
+            .alert("Could not add game", isPresented: Binding(
+                get: { viewError != nil }, set: { if !$0 { viewError = nil } }
+            )) { Button("OK") { viewError = nil } } message: { Text(viewError ?? "") }
         }
     }
 
@@ -364,8 +413,12 @@ struct AddGameView: View {
             handoffAppName: h?.allowsCustomName == true && !appName.isEmpty ? appName : nil,
             category: category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : category
         )
-        library.add(entry)
-        dismiss()
+        if library.add(entry) {
+            dismiss()
+        } else {
+            viewError = library.persistenceError ?? "The game could not be saved."
+            library.clearPersistenceError()
+        }
     }
 }
 
@@ -373,8 +426,9 @@ struct AddGameView: View {
 /// Edits user-maintained library metadata without changing runtime or bookmark configuration.
 struct GameMetadataEditor: View {
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var library: LibraryStore
     let game: GameEntry
-    let onSave: (GameEntry) -> Void
+    let onSave: (GameEntry) -> Bool
 
     @State private var title: String
     @State private var category: String
@@ -384,8 +438,9 @@ struct GameMetadataEditor: View {
     @State private var artworkReference: String
     @State private var summary: String
     @State private var isFavorite: Bool
+    @State private var saveError: String?
 
-    init(game: GameEntry, onSave: @escaping (GameEntry) -> Void) {
+    init(game: GameEntry, onSave: @escaping (GameEntry) -> Bool) {
         self.game = game
         self.onSave = onSave
         _title = State(initialValue: game.title)
@@ -423,6 +478,9 @@ struct GameMetadataEditor: View {
             }
             .navigationTitle("Edit game details")
             .navigationBarTitleDisplayMode(.inline)
+            .alert("Could not save changes", isPresented: Binding(
+                get: { saveError != nil }, set: { if !$0 { saveError = nil } }
+            )) { Button("OK") { saveError = nil } } message: { Text(saveError ?? "") }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -447,8 +505,12 @@ struct GameMetadataEditor: View {
         updated.artworkReference = cleaned(artworkReference)
         updated.summary = cleaned(summary)
         updated.isFavorite = isFavorite
-        onSave(updated)
-        dismiss()
+        if onSave(updated) {
+            dismiss()
+        } else {
+            saveError = library.persistenceError ?? "The changes could not be saved."
+            library.clearPersistenceError()
+        }
     }
 
     private func cleaned(_ value: String) -> String? {

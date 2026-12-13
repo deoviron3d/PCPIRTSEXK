@@ -9,6 +9,7 @@ This is an evolving SwiftUI/Xcode project. The code in this archive has passed S
 ## Included features
 
 - Unified library with search, recently-played ordering, per-game settings, and folder/file bookmarks.
+- Library removal confirmation, atomic library mutations, and error states that protect an unreadable saved library from being overwritten.
 - A `GameRuntime` protocol, animated Metal test runtime, and C-ABI native-framework adapter.
 - Explicit hand-off profiles for separate applications. Hand-off runtimes cannot be mistaken for embedded runtimes.
 - Game controller mapping through Apple's GameController framework and configurable touch layouts.

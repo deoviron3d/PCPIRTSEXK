@@ -4,7 +4,7 @@ final class LibraryStore: ObservableObject {
     @Published private(set) var games: [GameEntry] = []
     @Published private(set) var persistenceError: String?
     private let fileURL: URL
-    private var libraryReadFailed = false
+    private(set) var libraryReadFailed = false
 
     init() {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -19,22 +19,38 @@ final class LibraryStore: ObservableObject {
         load()
     }
 
-    func add(_ game: GameEntry) {
-        guard !games.contains(where: { $0.id == game.id }) else { return }
-        games.append(game)
-        save()
+    /// Publish a mutation only after the entire new library has been saved.
+    @discardableResult
+    func add(_ game: GameEntry) -> Bool {
+        guard canModifyLibrary() else { return false }
+        guard !games.contains(where: { $0.id == game.id }) else {
+            return reportFailure("A game with this identity already exists in the library.")
+        }
+        var next = games
+        next.append(game)
+        return persist(next)
     }
 
-    func update(_ game: GameEntry) {
-        guard let i = games.firstIndex(where: { $0.id == game.id }) else { return }
-        games[i] = game
-        save()
+    @discardableResult
+    func update(_ game: GameEntry) -> Bool {
+        guard canModifyLibrary() else { return false }
+        guard let index = games.firstIndex(where: { $0.id == game.id }) else {
+            return reportFailure("This game is no longer in the library.")
+        }
+        var next = games
+        next[index] = game
+        return persist(next)
     }
 
-    func remove(id: UUID) {
-        games.removeAll { $0.id == id }
+    @discardableResult
+    func remove(id: UUID) -> Bool {
+        guard canModifyLibrary() else { return false }
+        guard games.contains(where: { $0.id == id }) else {
+            return reportFailure("This game is no longer in the library.")
+        }
+        guard persist(games.filter { $0.id != id }) else { return false }
         UserDefaults.standard.removeObject(forKey: "touchLayout." + id.uuidString)
-        save()
+        return true
     }
 
     /// Import is atomic: publish the new library only after its complete snapshot is saved.
@@ -63,14 +79,29 @@ final class LibraryStore: ObservableObject {
         }
     }
 
-    private func save() {
+    private func canModifyLibrary() -> Bool {
+        guard !libraryReadFailed else {
+            return reportFailure("The saved library could not be read. It has not been overwritten; restore it before making changes.")
+        }
+        return true
+    }
+
+    @discardableResult
+    private func reportFailure(_ message: String) -> Bool {
+        persistenceError = message
+        Diagnostics.shared.record("library", message)
+        return false
+    }
+
+    private func persist(_ next: [GameEntry]) -> Bool {
         do {
-            let data = try JSONEncoder().encode(games)
+            let data = try JSONEncoder().encode(next)
             try data.write(to: fileURL, options: .atomic)
+            games = next
             persistenceError = nil
+            return true
         } catch {
-            persistenceError = "The library could not be saved: \(error.localizedDescription)"
-            Diagnostics.shared.record("library", persistenceError ?? "Library save failed.")
+            return reportFailure("The library could not be saved: \(error.localizedDescription)")
         }
     }
 }
