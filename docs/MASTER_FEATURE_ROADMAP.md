@@ -167,3 +167,22 @@
 ## How to select the next task
 
 When asked for general advancement, select the first unchecked task in Phase 1, then proceed in listed order. Break large bullets into small implementation tasks and complete their acceptance checks before moving on. If a task is blocked by missing hardware, upstream support, credentials, or user input, document the blocker and continue only with the next unblocked subtask in the same phase. Do not jump to a later phase unless the user explicitly asks.
+
+
+## Live progress tracker — 2026-12-12
+
+**Engine progress: 25% (provisional baseline estimate).** This is a planning estimate, not a test-derived score. It will only increase when implementation is verified against the relevant acceptance checks; a build, patch application, or code presence alone does not count as end-to-end completion.
+
+| Engine milestone | Current status |
+|---|---|
+| Phase 1 — Native Madeira foundation | Partial: library metadata handoff, UUID association, confirmed launch request, and observational runtime identity/readiness reporting exist. Runtime lifecycle and setup are incomplete. |
+| Phase 2 — Graphics infrastructure | Planned / not yet verified on device. Preserve DXMT; validate Vulkan and translation backends before exposing them as working options. |
+| Phase 5 — Performance and memory | Existing PortDeck foundations require source/test audit; no end-to-end Madeira performance integration is verified. |
+| Physical-device execution | Not verified: no documented signed install, JIT-ready session, or representative Windows-game launch result. |
+
+**Progress rules**
+- Keep implementation, automated tests, full Madeira build, signed installation, physical-device launch, and game compatibility as separate evidence levels.
+- Do not mark Phase 1 complete until Madeira runtime setup, dependency handling, initialization/readiness/shutdown, supported FEX/Wine configuration, per-game profiles, and runtime-connected diagnostics meet acceptance checks.
+- Keep Madeira pinned to `fbad430410b4075192166172447c859714726de9` unless a separately reviewed upgrade is approved.
+- The expensive Madeira IPA workflow is manual-dispatch only. Documentation-only changes must not modify engine sources, overlay patches, build workflows, or the upstream pin.
+- Record each future progress change with the commit, workflow run, test result, and any device/game evidence that supports it.
