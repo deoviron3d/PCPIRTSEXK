@@ -32,6 +32,21 @@ func reject(_ action: () throws -> Void) {
 reject { _ = try snapshot.applying(selection: [], to: [existing]) }
 reject { _ = try snapshot.applying(selection: [madeiraID], to: [GameEntry(id: portDeckID, title: "Other", runtimeID: "demo", madeiraID: nil)]) }
 reject { _ = try snapshot.applying(selection: [madeiraID], to: [GameEntry(id: portDeckID, title: "Other", runtimeID: "madeira", madeiraID: UUID())]) }
+// Reject ambiguity anywhere in the local library, even when the selected
+// snapshot has no PortDeck claim or the duplicate concerns another game.
+let existingMadeira = GameEntry(id: portDeckID, title: "Madeira", runtimeID: "madeira", madeiraID: otherID)
+let duplicatePortDeck = GameEntry(id: portDeckID, title: "Duplicate", runtimeID: "demo", madeiraID: nil)
+let duplicateMadeira = GameEntry(id: UUID(), title: "Duplicate Madeira", runtimeID: "madeira", madeiraID: otherID)
+func rejectsLocalDuplicates(_ entries: [GameEntry], selection: Set<UUID>) {
+    do {
+        _ = try snapshot.applying(selection: selection, to: entries)
+        fatalError("accepted ambiguous local identity")
+    } catch MadeiraDiscoveryImport.ImportError.duplicateLocalIdentity {
+        // Expected; applying is pure and the caller's library remains unchanged.
+    } catch { fatalError("unexpected error: \(error)") }
+}
+rejectsLocalDuplicates([existingMadeira, duplicatePortDeck], selection: [otherID])
+rejectsLocalDuplicates([existingMadeira, duplicateMadeira], selection: [madeiraID])
 reject { _ = try MadeiraDiscoveryImport.decode(payload([first, first])) }
 reject { _ = try MadeiraDiscoveryImport.decode(payload([first], version: 2)) }
 reject { _ = try MadeiraDiscoveryImport.decode(Data(repeating: 0, count: MadeiraDiscoveryImport.maximumBytes + 1)) }

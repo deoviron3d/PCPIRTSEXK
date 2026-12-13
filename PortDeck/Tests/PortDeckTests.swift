@@ -111,6 +111,37 @@ final class PortDeckTests: XCTestCase {
         XCTAssertThrowsError(try MadeiraDiscoveryImport.decode(Data(repeating: 0, count: MadeiraDiscoveryImport.maximumBytes + 1)))
     }
 
+    func testMadeiraDiscoveryRefusesAmbiguousLocalIdentitiesWithoutWriting() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("library.json")
+        let madeira = UUID(), duplicateID = UUID()
+        let snapshotJSON = """
+        {"format":"app.madeira.library-snapshot","formatVersion":1,"games":[{"id":"\(madeira.uuidString)","title":"Game"}]}
+        """
+        let snapshot = try MadeiraDiscoveryImport.decode(Data(snapshotJSON.utf8))
+        let original = [GameEntry(id: duplicateID, title: "One", runtimeID: "madeira", madeiraID: madeira),
+                        GameEntry(id: duplicateID, title: "Two", runtimeID: "demo")]
+        let originalData = try JSONEncoder().encode(original)
+        try originalData.write(to: file)
+        let store = LibraryStore(fileURL: file)
+        XCTAssertThrowsError(try store.importMadeira(snapshot, selection: [madeira])) { error in
+            guard case MadeiraDiscoveryImport.ImportError.duplicateLocalIdentity = error else {
+                return XCTFail("Expected duplicate local identity error: \(error)")
+            }
+        }
+        XCTAssertEqual(store.games, original)
+        XCTAssertEqual(try Data(contentsOf: file), originalData)
+
+        let duplicateMadeira = [original[0], GameEntry(title: "Three", runtimeID: "madeira", madeiraID: madeira)]
+        XCTAssertThrowsError(try snapshot.applying(selection: [madeira], to: duplicateMadeira)) { error in
+            guard case MadeiraDiscoveryImport.ImportError.duplicateLocalIdentity = error else {
+                return XCTFail("Expected duplicate local identity error: \(error)")
+            }
+        }
+    }
+
     func testMadeiraDiscoveryPersistenceAndCorruptLibraryProtection() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

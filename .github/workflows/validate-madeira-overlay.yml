@@ -88,3 +88,6 @@ jobs:
 
       - name: Test Madeira runtime identity
         run: bash MadeiraOverlay/tests/test_runtime_identity.sh Madeira
+
+      - name: Test observed library session state mapping
+        run: bash MadeiraOverlay/tests/test_library_session.sh Madeira

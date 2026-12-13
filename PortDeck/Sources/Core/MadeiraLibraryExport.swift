@@ -150,7 +150,7 @@ struct MadeiraDiscoveryImport: Decodable, Identifiable {
     static let maximumBytes = 5 * 1024 * 1024
 
     enum ImportError: LocalizedError {
-        case tooLarge, unsupported, empty, invalid, conflict, noSelection, libraryUnavailable
+        case tooLarge, unsupported, empty, invalid, conflict, duplicateLocalIdentity, noSelection, libraryUnavailable
         var errorDescription: String? {
             switch self {
             case .tooLarge: return "The Madeira snapshot exceeds the 5 MB limit."
@@ -158,6 +158,7 @@ struct MadeiraDiscoveryImport: Decodable, Identifiable {
             case .empty: return "The snapshot contains no games."
             case .invalid: return "The snapshot contains invalid or duplicate game identities."
             case .conflict: return "An identity conflicts with an existing PortDeck game. No changes were saved."
+            case .duplicateLocalIdentity: return "The PortDeck library contains duplicate game identities. No changes were saved; restore a valid library before importing."
             case .noSelection: return "Select at least one game to import."
             case .libraryUnavailable: return "The existing library could not be read. Restore it before importing."
             }
@@ -195,6 +196,14 @@ struct MadeiraDiscoveryImport: Decodable, Identifiable {
     /// Prepare all changes before writing. Existing descriptive metadata and settings are never overwritten.
     func applying(selection: Set<UUID>, to existing: [GameEntry]) throws -> [GameEntry] {
         guard !selection.isEmpty, selection.isSubset(of: Set(games.map(\.id))) else { throw ImportError.noSelection }
+        // An ambiguous existing library cannot safely receive associations, even
+        // when the selected snapshot omits a claimed PortDeck ID.
+        var portDeckIDs = Set<UUID>()
+        var madeiraIDs = Set<UUID>()
+        for entry in existing {
+            guard portDeckIDs.insert(entry.id).inserted else { throw ImportError.duplicateLocalIdentity }
+            if let id = entry.madeiraID, !madeiraIDs.insert(id).inserted { throw ImportError.duplicateLocalIdentity }
+        }
         var next = existing
         for game in games where selection.contains(game.id) {
             let byMadeira = next.indices.filter { next[$0].madeiraID == game.id }

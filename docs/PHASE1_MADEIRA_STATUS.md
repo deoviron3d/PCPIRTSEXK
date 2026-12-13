@@ -15,7 +15,7 @@ Previous CI results from the development branch apply only to the commits and wo
 
 - Live discovery/status synchronization or a unified app. The Madeira-to-PortDeck snapshot is user-mediated and contains only IDs and titles; launch uses a user-confirmed UUID URL request. Apps remain in separate containers.
 - Runtime setup/dependency management, initialization and shutdown integration, supported FEX/Wine controls, per-game profiles, and launch diagnostics connected to the actual host lifecycle. The readiness view is observational and does not implement these features.
-- Extend UI/lifecycle behavior tests, then perform a full build of the **patched** Madeira app and current PortDeck Xcode tests/builds. Native Swift contract checks and PortDeck Xcode CI passed at commit `8010d56`; changes after that commit require new CI evidence.
+- Extend UI/lifecycle behavior tests and validate later changes: the patched Madeira IPA workflow passed for `8010d56` and the PortDeck Xcode tests/builds and overlay contracts passed for `bd48f42`. Neither result validates subsequent code changes or device behavior.
 - Signing and provisioning, installation on a physical iPhone, JIT setup, import/association and representative game launch/shutdown testing, with device, iOS and game details recorded. An unsigned IPA or simulator cannot establish device compatibility.
 
 ## Reproduce validation
@@ -76,7 +76,7 @@ The version-1 PortDeck export omits artwork references (which can contain privat
 
 ### Local host test evidence
 
-The extracted, actual Foundation-only contracts and their test programs compiled and passed using Swift 6.4 targeting WebAssembly/WASI: PortDeck export to Madeira import (including the 10 MiB size limit, malformed metadata, duplicates, and artwork omission), Madeira's bounded file importer, Madeira launch-link validation, Madeira association logic with an in-memory writer, Madeira discovery export, and PortDeck discovery import with a minimal `GameEntry` stand-in. These tests do not compile SwiftUI, exercise the real persistent library or prove Darwin/iOS behavior. At commit `8010d56`, native Swift contract checks and PortDeck Xcode tests/builds subsequently passed in CI as recorded below; patched Madeira compilation and physical-device validation remain outstanding.
+The extracted, actual Foundation-only contracts and their test programs compiled and passed using Swift 6.4 targeting WebAssembly/WASI: PortDeck export to Madeira import (including the 10 MiB size limit, malformed metadata, duplicates, and artwork omission), Madeira's bounded file importer, Madeira launch-link validation, Madeira association logic with an in-memory writer, Madeira discovery export, and PortDeck discovery import with a minimal `GameEntry` stand-in. These tests do not compile SwiftUI, exercise the real persistent library or prove Darwin/iOS behavior. Subsequent CI evidence, including the patched Madeira IPA build at `8010d56`, is recorded below; physical-device validation remains outstanding.
 
 ## Runtime identity reporting
 
@@ -90,18 +90,19 @@ limit before showing the exporter. The check is on encoded bytes, not just title
 characters, and the UI shows an error; it does not truncate or silently omit games.
 A cross-contract host test exercises an exactly-at-limit Madeira export through the
 actual PortDeck decoder and verifies that one additional encoded byte is rejected.
-The updated contract test passed locally on Swift 6.4 WebAssembly/WASI; native CI,
-Xcode compilation and the device flow for this new patch remain unverified.
+The updated contract test passed locally on Swift 6.4 WebAssembly/WASI and in native Swift CI at `bd48f42`. The patch has not been compiled into the Madeira IPA or verified on device.
 
 At commit `8010d56af65a7c4f3ac2f1170e3c6a4f70475c78`, [overlay validation](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/49042876642)
 passed native Swift parsing and all seven Foundation-only contract test steps.
 [PortDeck ZIP build](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/49042865237)
-passed simulator XCTest, simulator build, and unsigned iPhone build. These results
-apply to that committed revision only, not the later uncommitted changes.
+passed simulator XCTest, simulator build, and unsigned iPhone build for that revision.
 [Patched Madeira IPA build](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/49043582224)
-was dispatched on that same revision; its result must be checked in Actions. It
-cannot validate the later discovery-export patch. No physical-device testing has
-been performed.
+**succeeded** for `8010d56`: the build, ZIP integrity/package checks, and IPA upload
+steps passed. This build contains patches 0001–0012, not the later 0013 patch.
+At `bd48f42`, [PortDeck simulator tests and unsigned builds](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/49043789607)
+and [native overlay contract checks](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/49043789589)
+passed. None of these runs covers the subsequent duplicate-local-identity change.
+No physical-device testing has been performed.
 
 
 ## Progress tracking update — 2026-12-12
@@ -111,3 +112,33 @@ The current planning baseline for the engine is **25% (provisional estimate)**. 
 Next engine acceptance work remains in Phase 1: implement and validate runtime setup/dependency handling, initialization/readiness/shutdown, supported FEX/Wine controls, per-game profiles, and diagnostics connected to Madeira's actual lifecycle. After that, continue to graphics validation and performance integration. Physical-device installation and representative game execution remain separate release gates.
 
 The engine progress tracker is maintained in `docs/MASTER_FEATURE_ROADMAP.md`. Documentation-only tracking updates do not alter Madeira source, overlay patches, build scripts, or the pinned upstream revision.
+
+
+## Duplicate local identity protection
+
+Before preparing any Madeira discovery changes, PortDeck now rejects a local
+library with duplicate PortDeck UUIDs or duplicate non-nil Madeira UUIDs, even
+if the ambiguous entries are not selected. This prevents persisting an import
+into an already ambiguous library; no automatic repair or deletion occurs. The
+user is shown a recovery message. Foundation-only Swift/WASI tests exercised
+the planner and verified unchanged memory and file contents for duplicate IDs.
+The temporary WASI store harness substituted non-atomic writes because WASI
+does not support Darwin's atomic write option; it only establishes that the
+conflict path wrote nothing. New Xcode tests were added but not run locally.
+
+
+## Observational library session state
+
+Overlay patch 0014 shows Madeira's own library UI session state in its readiness
+section, using the existing current, launching, preparing, JIT-starting and
+notice fields. It distinguishes no library session, preparing, starting, an active
+library session, and an action needed in Madeira. The UUID launch bridge also
+rechecks these observable flags before submitting a request and refuses while
+the library is starting, active, or awaiting a notice. A session being active is not
+proof that Wine, a game, or graphics started, and no-session is not a universal
+runtime-idle detector. The adapter neither starts nor stops Wine, tails logs, nor
+returns state to the separate PortDeck app. Madeira's flags do not cover every
+asynchronous preflight or external runtime activity, so this is not a complete
+concurrency gate. The 32 input combinations
+passed a Foundation-only Swift/WASI mapping test; Xcode compilation, actual
+lifecycle transitions and device verification remain outstanding.

@@ -1,6 +1,6 @@
 # PortDeck–Madeira native integration boundary
 
-> Architecture decision for the pinned Madeira revision. A later overlay adds a user-confirmed UUID-only custom-URL launch handoff; it is not yet built or device-verified. This document defines ownership and the integration seam. The overlay contains a launch-request bridge and has passed patch-application validation; the apps have not been merged, Madeira compilation/runtime behavior is unverified, and no physical-device behavior has been tested.
+> Architecture decision for the pinned Madeira revision. The overlay includes a user-confirmed UUID-only custom-URL launch handoff. The patched Madeira IPA build passed for `8010d56`; later overlay changes and physical-device behavior remain unverified. The apps have not been merged.
 
 ## Decision
 
@@ -34,7 +34,7 @@ Conceptual operations:
 - `snapshot()` — return a read-only snapshot of Madeira build identity, runtime readiness, discovered games, active session, and last diagnostic summary. The current overlay now reports the running host bundle name/identifier, marketing version, build number, and pinned source revision; it does not claim JIT/game readiness.
 - `matchLibraryEntry(portDeckID:metadata:)` — associate a PortDeck UUID and user metadata with an existing Madeira library entry; must be idempotent and must not duplicate games.
 - `requestLaunch(madeiraEntryID:)` — ask Madeira's own library/session owner to launch a validated entry. Return a typed accepted/rejected result; no direct Wine invocation.
-- `observeSession()` — expose Madeira-owned states such as idle, preparing, running, stopping, and failed, plus a stable session identifier when available.
+- `observeSession()` — expose Madeira-owned states such as idle, preparing, running, stopping, and failed, plus a stable session identifier when available. The current overlay only derives a read-only library-session label from Madeira UI fields; it is not a complete observer, does not establish game startup, and does not export state to PortDeck.
 - `diagnosticSummary(sessionID:)` — return a privacy-filtered summary from Madeira's existing diagnostic pipeline.
 - `applySupportedSettings(portDeckID:settings:)` — map only settings with a confirmed Madeira equivalent; report unsupported settings instead of silently approximating them.
 

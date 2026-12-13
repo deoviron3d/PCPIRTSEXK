@@ -96,3 +96,11 @@ limit before presenting the file exporter. It reports the size error rather than
 truncating titles or silently dropping games. This limit is checked on serialized
 bytes; game titles remain user data. A Foundation-only cross-contract boundary test
 was added. The new check still requires current Xcode and device validation.
+
+
+## Conflicting local identities
+
+Discovery import refuses to modify a PortDeck library with duplicate PortDeck
+UUIDs or duplicate non-nil Madeira UUIDs. This also applies when the duplicate
+entries are unrelated to the current selection. The import does not repair,
+overwrite, or remove those entries; restore a valid library before importing.

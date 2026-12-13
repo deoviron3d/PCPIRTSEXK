@@ -34,7 +34,7 @@ See [Phase 1 Madeira status](PHASE1_MADEIRA_STATUS.md) for details and validatio
 4. Supported FEX/Wine configuration.
 5. Persistent per-game runtime profiles.
 6. Runtime logs and diagnostics connected to real execution.
-7. Full patched Madeira build and current PortDeck build/test validation.
+7. Validate later code changes against the patched Madeira build and current PortDeck tests; the patched IPA workflow passed at `8010d56` and PortDeck Xcode CI passed at `bd48f42`.
 8. Signed installation and physical-device tests, including import, association, launch confirmation, shutdown, and representative game execution.
 
 After Phase 1 acceptance, continue through graphics infrastructure and then performance/memory integration in the roadmap's order.
