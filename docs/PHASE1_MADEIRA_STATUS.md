@@ -15,7 +15,7 @@ Previous CI results from the development branch apply only to the commits and wo
 
 - Live discovery/status synchronization or a unified app. The Madeira-to-PortDeck snapshot is user-mediated and contains only IDs and titles; launch uses a user-confirmed UUID URL request. Apps remain in separate containers.
 - Runtime setup/dependency management, initialization and shutdown integration, supported FEX/Wine controls, per-game profiles, and launch diagnostics connected to the actual host lifecycle. The readiness view is observational and does not implement these features.
-- Run the Foundation contract tests in CI/native Swift, add UI/lifecycle behavior tests, then perform a full build of the **patched** Madeira app and PortDeck Xcode tests/builds. A Swift 6.4 WebAssembly run passed the extracted host tests; it is not an iOS build.
+- Extend UI/lifecycle behavior tests, then perform a full build of the **patched** Madeira app and current PortDeck Xcode tests/builds. Native Swift contract checks and PortDeck Xcode CI passed at commit `8010d56`; changes after that commit require new CI evidence.
 - Signing and provisioning, installation on a physical iPhone, JIT setup, import/association and representative game launch/shutdown testing, with device, iOS and game details recorded. An unsigned IPA or simulator cannot establish device compatibility.
 
 ## Reproduce validation
@@ -76,8 +76,29 @@ The version-1 PortDeck export omits artwork references (which can contain privat
 
 ### Local host test evidence
 
-The extracted, actual Foundation-only contracts and their test programs compiled and passed using Swift 6.4 targeting WebAssembly/WASI: PortDeck export to Madeira import (including the 10 MiB size limit, malformed metadata, duplicates, and artwork omission), Madeira's bounded file importer, Madeira launch-link validation, Madeira association logic with an in-memory writer, Madeira discovery export, and PortDeck discovery import with a minimal `GameEntry` stand-in. These tests do not compile SwiftUI, exercise the real persistent library or prove Darwin/iOS behavior. Native Swift CI, Xcode tests/builds, and physical-device validation remain outstanding.
+The extracted, actual Foundation-only contracts and their test programs compiled and passed using Swift 6.4 targeting WebAssembly/WASI: PortDeck export to Madeira import (including the 10 MiB size limit, malformed metadata, duplicates, and artwork omission), Madeira's bounded file importer, Madeira launch-link validation, Madeira association logic with an in-memory writer, Madeira discovery export, and PortDeck discovery import with a minimal `GameEntry` stand-in. These tests do not compile SwiftUI, exercise the real persistent library or prove Darwin/iOS behavior. At commit `8010d56`, native Swift contract checks and PortDeck Xcode tests/builds subsequently passed in CI as recorded below; patched Madeira compilation and physical-device validation remain outstanding.
 
 ## Runtime identity reporting
 
 Madeira's readiness section now displays its own bundle identifier, marketing version, build number and the pinned upstream source revision. Empty or missing metadata is reported as unknown; build identity is not evidence of JIT readiness or compatibility. A Foundation-only Swift 6.4 WebAssembly test passed for complete, missing, blank, and malformed identity fields and the pinned revision. The SwiftUI presentation, full Xcode build and physical-device behavior remain unverified; this is not a complete runtime manager.
+
+
+## Discovery export size boundary and CI evidence
+
+Madeira now rejects an encoded discovery snapshot over PortDeck's 5 MiB import
+limit before showing the exporter. The check is on encoded bytes, not just title
+characters, and the UI shows an error; it does not truncate or silently omit games.
+A cross-contract host test exercises an exactly-at-limit Madeira export through the
+actual PortDeck decoder and verifies that one additional encoded byte is rejected.
+The updated contract test passed locally on Swift 6.4 WebAssembly/WASI; native CI,
+Xcode compilation and the device flow for this new patch remain unverified.
+
+At commit `8010d56af65a7c4f3ac2f1170e3c6a4f70475c78`, [overlay validation](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/49042876642)
+passed native Swift parsing and all seven Foundation-only contract test steps.
+[PortDeck ZIP build](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/49042865237)
+passed simulator XCTest, simulator build, and unsigned iPhone build. These results
+apply to that committed revision only, not the later uncommitted changes.
+[Patched Madeira IPA build](https://github.com/deoviron3d/PCPIRTSEXK/actions/runs/49043582224)
+was dispatched on that same revision; its result must be checked in Actions. It
+cannot validate the later discovery-export patch. No physical-device testing has
+been performed.

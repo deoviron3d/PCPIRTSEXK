@@ -87,3 +87,12 @@ change can be considered tested.
 ## PortDeck export validation and privacy
 
 Before presenting the file exporter, PortDeck rejects an empty library, more than 1,000 games, duplicate IDs, metadata exceeding the pinned Madeira importer's field limits, and encoded JSON over 10 MiB. Artwork references are always encoded as null to avoid transferring private URLs or local paths; the on-device PortDeck game record is not changed. Other user-entered descriptive fields are exported as entered, so review them before sharing. Version-1 JSON and Madeira's import limits remain unchanged. A Foundation-only cross-contract test passed locally with Swift 6.4 targeting WebAssembly/WASI; PortDeck XCTest and the Xcode build remain unrun.
+
+
+## Madeira discovery export size
+
+Madeira's discovery exporter rejects encoded snapshots larger than PortDeck's 5 MiB
+limit before presenting the file exporter. It reports the size error rather than
+truncating titles or silently dropping games. This limit is checked on serialized
+bytes; game titles remain user data. A Foundation-only cross-contract boundary test
+was added. The new check still requires current Xcode and device validation.
