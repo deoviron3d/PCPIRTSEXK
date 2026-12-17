@@ -12,7 +12,11 @@ on:
   pull_request:
     branches:
       - integration/madeira-engine-foundation
+    # Build the current editable source on PRs. The packaging workflow's
+    # bot commit does not reliably trigger another workflow run, so relying
+    # on its ZIP commit can leave a PR build testing a stale archive.
     paths:
+      - 'PortDeck/**'
       - 'PortDeck-0.4.zip'
       - '.github/workflows/cloud-build.yml'
 
@@ -36,6 +40,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+            # Build PRs from the exact source revision under review rather
+            # than a ZIP that may not yet have been synchronized.
+            rm -f "$RUNNER_TEMP/PortDeck-0.4.zip"
+            zip -qry "$RUNNER_TEMP/PortDeck-0.4.zip" PortDeck \
+              -x 'PortDeck/.DS_Store' 'PortDeck/**/.DS_Store' \
+                 'PortDeck/__MACOSX/*' 'PortDeck/**/__MACOSX/*'
+            cp "$RUNNER_TEMP/PortDeck-0.4.zip" PortDeck-0.4.zip
+          fi
           test -s PortDeck-0.4.zip
           unzip -t PortDeck-0.4.zip
           rm -rf unpacked

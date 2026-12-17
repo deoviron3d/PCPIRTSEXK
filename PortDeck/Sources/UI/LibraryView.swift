@@ -8,14 +8,26 @@ struct LibraryView: View {
     @State private var handingOff: GameEntry?
     @State private var query = ""
     @State private var showManagement = false
+    @State private var favoritesOnly = false
+    @State private var selectedCategory = "All categories"
+    @State private var editingGame: GameEntry?
+    @State private var isExportingLibrary = false
+    @State private var exportDocument: MadeiraLibraryExportDocument?
+    @State private var exportError: String?
 
-    /// Most recently played first, then most recently added.
+    private var categories: [String] {
+        Array(Set(library.games.compactMap { $0.category?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty })).sorted()
+    }
+
+    /// Most recently played first, then most recently added; ties are stable by title and ID.
     private var visible: [GameEntry] {
-        let sorted = library.games.sorted {
-            ($0.lastPlayed ?? $0.addedAt) > ($1.lastPlayed ?? $1.addedAt)
-        }
-        let q = query.trimmingCharacters(in: .whitespaces)
-        return q.isEmpty ? sorted : sorted.filter { $0.title.localizedCaseInsensitiveContains(q) }
+        GameLibraryQuery.apply(
+            to: library.games,
+            searchText: query,
+            favoritesOnly: favoritesOnly,
+            category: selectedCategory == "All categories" ? nil : selectedCategory
+        )
     }
 
     var body: some View {
@@ -25,10 +37,47 @@ struct LibraryView: View {
                     emptyState
                 } else {
                     List {
-                        ForEach(visible) { game in
+                        Section {
+                            Toggle("Favorites only", isOn: $favoritesOnly)
+                            Picker("Category", selection: $selectedCategory) {
+                                Text("All categories").tag("All categories")
+                                ForEach(categories, id: \.self) { category in
+                                    Text(category).tag(category)
+                                }
+                            }
+                        }
+                        Section {
+                            if visible.isEmpty {
+                                VStack(spacing: 10) {
+                                    Image(systemName: "magnifyingglass")
+                                        .font(.system(size: 30))
+                                        .foregroundStyle(.secondary)
+                                    Text("No matching games")
+                                        .font(.headline)
+                                    Text("Try a different search or clear the active filters.")
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                        .multilineTextAlignment(.center)
+                                    Button("Clear search and filters") {
+                                        query = ""
+                                        favoritesOnly = false
+                                        selectedCategory = "All categories"
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 24)
+                                .listRowSeparator(.hidden)
+                            } else {
+                                ForEach(visible) { game in
                             Button { open(game) } label: { row(game) }
                                 .buttonStyle(.plain)
                                 .swipeActions {
+                                    Button {
+                                        editingGame = game
+                                    } label: {
+                                        Label("Edit game details", systemImage: "pencil")
+                                    }
                                     Button(role: .destructive) {
                                         library.remove(id: game.id)
                                     } label: {
@@ -41,27 +90,69 @@ struct LibraryView: View {
                                     } label: {
                                         Label("Reset touch layout", systemImage: "arrow.counterclockwise")
                                     }
+                                    Button {
+                                        var updated = game
+                                        updated.isFavorite.toggle()
+                                        library.update(updated)
+                                    } label: {
+                                        Label(game.isFavorite ? "Remove favorite" : "Add to favorites",
+                                              systemImage: game.isFavorite ? "star.slash" : "star")
+                                    }
                                     Button(role: .destructive) {
                                         library.remove(id: game.id)
                                     } label: {
                                         Label("Delete", systemImage: "trash")
                                     }
                                 }
+                                }
+                            }
+                        } header: {
+                            HStack {
+                                Text("Games")
+                                Spacer()
+                                Text("\(visible.count) of \(library.games.count)")
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
             }
             .navigationTitle("PortDeck")
             .searchable(text: $query, prompt: "Search games")
+            .fileExporter(
+                isPresented: $isExportingLibrary,
+                document: exportDocument,
+                contentType: .json,
+                defaultFilename: "PortDeck-Library-Export"
+            ) { result in
+                if case .failure(let error) = result {
+                    exportError = "The library export could not be saved: \(error.localizedDescription)"
+                }
+                exportDocument = nil
+            }
+            .alert("Library export issue", isPresented: Binding(
+                get: { exportError != nil },
+                set: { if !$0 { exportError = nil } }
+            )) {
+                Button("OK") { exportError = nil }
+            } message: {
+                Text(exportError ?? "")
+            }
             .toolbar {
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
                     Button { showManagement = true } label: { Image(systemName: "slider.horizontal.3") }
                         .accessibilityLabel("Game management")
+                    Button { exportLibrary() } label: { Image(systemName: "square.and.arrow.up") }
+                        .accessibilityLabel("Export library for Madeira")
+                        .disabled(library.games.isEmpty)
                     Button { showAdd = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Add game")
                 }
             }
             .sheet(isPresented: $showAdd) { AddGameView() }
+            .sheet(item: $editingGame) { game in
+                GameMetadataEditor(game: game) { updated in library.update(updated) }
+            }
             .sheet(isPresented: $showManagement) { NavigationStack { ManagementView() }.environmentObject(library) }
             .alert("Library storage issue", isPresented: Binding(
                 get: { library.persistenceError != nil },
@@ -83,6 +174,16 @@ struct LibraryView: View {
                     library.update(updated)
                 })
             }
+        }
+    }
+
+    private func exportLibrary() {
+        do {
+            exportDocument = try MadeiraLibraryExportDocument(games: library.games)
+            isExportingLibrary = true
+        } catch {
+            exportError = "The library export could not be prepared: \(error.localizedDescription)"
+            Diagnostics.shared.record("library-export", exportError ?? "Export preparation failed.")
         }
     }
 
@@ -113,14 +214,19 @@ struct LibraryView: View {
 
     private func row(_ game: GameEntry) -> some View {
         let isHandoff = RuntimeRegistry.descriptor(for: game.runtimeID)?.handoff != nil
-        return HStack {
+        return HStack(spacing: 12) {
+            GameArtworkThumbnail(reference: game.artworkReference, title: game.title)
             VStack(alignment: .leading, spacing: 2) {
                 Text(game.title).font(.headline)
-                Text(RuntimeRegistry.descriptor(for: game.runtimeID)?.title ?? game.runtimeID)
+                Text([RuntimeRegistry.descriptor(for: game.runtimeID)?.title ?? game.runtimeID,
+                      game.category].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
             Spacer()
+            if game.isFavorite {
+                Image(systemName: "star.fill").foregroundColor(.yellow)
+            }
             Image(systemName: isHandoff ? "arrow.up.forward.app" : "play.fill")
                 .foregroundColor(.accentColor)
         }
@@ -133,6 +239,7 @@ struct AddGameView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var title = ""
+    @State private var category = ""
     @State private var runtimeID = RuntimeRegistry.all[0].id
     @State private var libraryName = ""
     @State private var exeName = ""
@@ -149,6 +256,7 @@ struct AddGameView: View {
             Form {
                 Section("Game") {
                     TextField("Title", text: $title)
+                    TextField("Category (optional)", text: $category)
                     Button {
                         picking = true
                     } label: {
@@ -218,9 +326,147 @@ struct AddGameView: View {
             bookmark: bookmark,
             exeName: h != nil && !exeName.isEmpty ? exeName : nil,
             handoffScheme: h != nil && !scheme.isEmpty ? scheme : nil,
-            handoffAppName: h?.allowsCustomName == true && !appName.isEmpty ? appName : nil
+            handoffAppName: h?.allowsCustomName == true && !appName.isEmpty ? appName : nil,
+            category: category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : category
         )
         library.add(entry)
         dismiss()
+    }
+}
+
+
+/// Edits user-maintained library metadata without changing runtime or bookmark configuration.
+struct GameMetadataEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    let game: GameEntry
+    let onSave: (GameEntry) -> Void
+
+    @State private var title: String
+    @State private var category: String
+    @State private var tags: String
+    @State private var developer: String
+    @State private var releaseYear: String
+    @State private var artworkReference: String
+    @State private var summary: String
+    @State private var isFavorite: Bool
+
+    init(game: GameEntry, onSave: @escaping (GameEntry) -> Void) {
+        self.game = game
+        self.onSave = onSave
+        _title = State(initialValue: game.title)
+        _category = State(initialValue: game.category ?? "")
+        _tags = State(initialValue: game.tags.joined(separator: ", "))
+        _developer = State(initialValue: game.developer ?? "")
+        _releaseYear = State(initialValue: game.releaseYear.map(String.init) ?? "")
+        _artworkReference = State(initialValue: game.artworkReference ?? "")
+        _summary = State(initialValue: game.summary ?? "")
+        _isFavorite = State(initialValue: game.isFavorite)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Game") {
+                    TextField("Title", text: $title)
+                    TextField("Category", text: $category)
+                    TextField("Developer / publisher", text: $developer)
+                    TextField("Release year", text: $releaseYear)
+                        .keyboardType(.numberPad)
+                    Toggle("Favorite", isOn: $isFavorite)
+                }
+                Section("Organization") {
+                    TextField("Tags, separated by commas", text: $tags, axis: .vertical)
+                        .lineLimit(2...4)
+                    TextField("Artwork reference (URL or local key)", text: $artworkReference)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+                Section("Description") {
+                    TextEditor(text: $summary)
+                        .frame(minHeight: 100)
+                }
+            }
+            .navigationTitle("Edit game details")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save() }
+                        .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+    }
+
+    private func save() {
+        var updated = game
+        updated.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        updated.category = cleaned(category)
+        updated.tags = Array(Set(tags.split(separator: ",").map {
+            String($0).trimmingCharacters(in: .whitespacesAndNewlines)
+        }.filter { !$0.isEmpty })).sorted()
+        updated.developer = cleaned(developer)
+        updated.releaseYear = Int(releaseYear.trimmingCharacters(in: .whitespacesAndNewlines))
+        updated.artworkReference = cleaned(artworkReference)
+        updated.summary = cleaned(summary)
+        updated.isFavorite = isFavorite
+        onSave(updated)
+        dismiss()
+    }
+
+    private func cleaned(_ value: String) -> String? {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+
+/// Displays remote artwork when a valid HTTP(S) reference is supplied.
+/// Local cache keys and missing artwork intentionally use a neutral placeholder.
+private struct GameArtworkThumbnail: View {
+    let reference: String?
+    let title: String
+
+    private var remoteURL: URL? {
+        guard let reference,
+              let components = URLComponents(string: reference),
+              let scheme = components.scheme?.lowercased(),
+              scheme == "https" || scheme == "http",
+              let url = components.url else { return nil }
+        return url
+    }
+
+    var body: some View {
+        Group {
+            if let remoteURL {
+                AsyncImage(url: remoteURL) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image.resizable().scaledToFill()
+                    case .empty, .failure:
+                        placeholder
+                    @unknown default:
+                        placeholder
+                    }
+                }
+            } else {
+                placeholder
+            }
+        }
+        .frame(width: 54, height: 54)
+        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .accessibilityLabel("\(title) artwork")
+    }
+
+    private var placeholder: some View {
+        RoundedRectangle(cornerRadius: 9, style: .continuous)
+            .fill(Color.secondary.opacity(0.12))
+            .overlay {
+                Image(systemName: "gamecontroller.fill")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+            }
     }
 }

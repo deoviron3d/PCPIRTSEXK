@@ -7,7 +7,7 @@ plutil -lint PortDeck.xcodeproj/project.pbxproj
 plutil -lint Config/PortDeck.entitlements
 plutil -lint Config/Info.plist
 bash -n Tools/build_native_switch_ipa.sh
-Tools/build_native_switch_ipa.sh --help >/dev/null
+bash Tools/build_native_switch_ipa.sh --help >/dev/null
 
 while IFS= read -r file; do
   swiftc -frontend -parse "$file"

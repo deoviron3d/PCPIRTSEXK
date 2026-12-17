@@ -3,6 +3,62 @@ import Foundation
 @testable import PortDeck
 
 final class PortDeckTests: XCTestCase {
+    func testMadeiraLibraryExportPreservesStableIDsAndOnlyPortableMetadata() throws {
+        let firstID = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+        let secondID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+        let game = GameEntry(
+            id: firstID,
+            title: "Exported Game",
+            runtimeID: "madeira",
+            libraryName: "PrivateCore",
+            bookmark: Data([1, 2, 3]),
+            exeName: "private.exe",
+            handoffScheme: "private-scheme",
+            handoffAppName: "Private App",
+            addedAt: Date(timeIntervalSince1970: 1_765_000_000),
+            lastPlayed: nil,
+            isFavorite: true,
+            category: "RPG",
+            tags: ["story"],
+            artworkReference: "https://example.com/art.png",
+            developer: "Studio",
+            releaseYear: 2024,
+            summary: "Portable summary"
+        )
+        let other = GameEntry(id: secondID, title: "Second", runtimeID: "demo")
+        let fixedDate = Date(timeIntervalSince1970: 1_765_000_100)
+
+        let export = MadeiraLibraryExport(games: [game, other], createdAt: fixedDate)
+        let data = try export.encodedData()
+        let decoded = try JSONDecoder().decode(MadeiraLibraryExport.self, from: data)
+
+        XCTAssertEqual(decoded.format, "com.portdeck.library-export")
+        XCTAssertEqual(decoded.formatVersion, 1)
+        XCTAssertTrue(decoded.createdAt.hasSuffix("Z"))
+        XCTAssertEqual(decoded.games.map(\.portDeckID), [secondID, firstID])
+        let exportedGame = try XCTUnwrap(decoded.games.first(where: { $0.portDeckID == firstID }))
+        XCTAssertEqual(exportedGame.title, "Exported Game")
+        XCTAssertEqual(exportedGame.category, "RPG")
+        XCTAssertEqual(exportedGame.tags, ["story"])
+        XCTAssertEqual(exportedGame.developer, "Studio")
+        XCTAssertEqual(exportedGame.releaseYear, 2024)
+        XCTAssertEqual(exportedGame.summary, "Portable summary")
+        XCTAssertTrue(exportedGame.isFavorite)
+        XCTAssertNil(exportedGame.lastPlayed)
+
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let records = try XCTUnwrap(object["games"] as? [[String: Any]])
+        let record = try XCTUnwrap(records.first(where: { ($0["portDeckID"] as? String) == firstID.uuidString }))
+        XCTAssertNotNil(record["lastPlayed"] as? NSNull)
+        XCTAssertNil(record["runtimeID"])
+        XCTAssertNil(record["libraryName"])
+        XCTAssertNil(record["bookmark"])
+        XCTAssertNil(record["exeName"])
+        XCTAssertNil(record["handoffScheme"])
+        XCTAssertNil(record["handoffAppName"])
+        XCTAssertNil(record["settings"])
+    }
+
     func testGameSettingsDecodeUsesSafeDefaults() throws {
         let settings = try JSONDecoder().decode(GameSettings.self, from: Data("{}".utf8))
         XCTAssertEqual(settings.displayMode, .fit)
@@ -31,6 +87,30 @@ final class PortDeckTests: XCTestCase {
         XCTAssertEqual(entry.settings, GameSettings())
         let incomplete = try JSONDecoder().decode(GameEntry.self, from: Data("{\"title\":\"Missing runtime\"}".utf8))
         XCTAssertEqual(incomplete.runtimeID, "unconfigured")
+    }
+
+    func testCompatibilityRecordDecodesLegacyEvidenceWithoutEnvironmentFields() throws {
+        let id = UUID()
+        let json = """
+        {"gameID":"\(id.uuidString)","status":"playable","notes":"Observed launch","runtimeVersion":"FEX 1.0"}
+        """
+        let record = try JSONDecoder().decode(CompatibilityRecord.self, from: Data(json.utf8))
+        XCTAssertEqual(record.gameID, id)
+        XCTAssertEqual(record.status, .playable)
+        XCTAssertNil(record.gameBuild)
+        XCTAssertNil(record.deviceModel)
+        XCTAssertNil(record.osVersion)
+        XCTAssertNil(record.graphicsBackend)
+        XCTAssertNil(record.settingsSummary)
+    }
+
+    func testDecodedLibraryMetadataIsNormalized() throws {
+        let json = """
+        {"title":"Metadata Game","runtimeID":"madeira","category":"  RPG  ","tags":[" story ","","action","story"]}
+        """
+        let game = try JSONDecoder().decode(GameEntry.self, from: Data(json.utf8))
+        XCTAssertEqual(game.category, "RPG")
+        XCTAssertEqual(game.tags, ["action", "story"])
     }
 
     func testTouchLayoutHasUniqueIDsAndNormalizedCoordinates() {
@@ -187,6 +267,81 @@ final class PortDeckTests: XCTestCase {
 
     func testFrameRateCapTitles() {
         XCTAssertEqual(FrameRateCap.allCases.map(\.title), ["Auto", "30", "60", "120"])
+    }
+
+    func testLegacyGameEntryDecodesNewLibraryFieldsToSafeDefaults() throws {
+        let legacy = """
+        {"title":"Legacy Game","runtimeID":"madeira"}
+        """
+        let game = try JSONDecoder().decode(GameEntry.self, from: Data(legacy.utf8))
+        XCTAssertFalse(game.isFavorite)
+        XCTAssertNil(game.category)
+        XCTAssertTrue(game.tags.isEmpty)
+        XCTAssertNil(game.artworkReference)
+        XCTAssertNil(game.developer)
+        XCTAssertNil(game.releaseYear)
+        XCTAssertNil(game.summary)
+    }
+
+    func testGameLibraryMetadataRoundTripsAndNormalizesTags() throws {
+        let game = GameEntry(
+            title: "Example",
+            runtimeID: "madeira",
+            isFavorite: true,
+            category: "RPG",
+            tags: [" story ", "", "action", "story"],
+            artworkReference: "local-artwork/example",
+            developer: "Example Studio",
+            releaseYear: 2024,
+            summary: "A test game."
+        )
+        let data = try JSONEncoder().encode(game)
+        let decoded = try JSONDecoder().decode(GameEntry.self, from: data)
+        XCTAssertTrue(decoded.isFavorite)
+        XCTAssertEqual(decoded.category, "RPG")
+        XCTAssertEqual(decoded.tags, ["action", "story"])
+        XCTAssertEqual(decoded.artworkReference, "local-artwork/example")
+        XCTAssertEqual(decoded.developer, "Example Studio")
+        XCTAssertEqual(decoded.releaseYear, 2024)
+        XCTAssertEqual(decoded.summary, "A test game.")
+    }
+
+    
+    func testLibraryQueryCombinesFavoriteCategoryAndMetadataSearch() {
+        let recent = Date(timeIntervalSince1970: 200)
+        let older = Date(timeIntervalSince1970: 100)
+        let favorite = GameEntry(title: "Star Quest", runtimeID: "madeira",
+                                 addedAt: recent, isFavorite: true, category: "RPG",
+                                 tags: ["space"], developer: "North Studio",
+                                 summary: "A distant adventure.")
+        let ordinary = GameEntry(title: "Puzzle Box", runtimeID: "demo",
+                                 addedAt: older, category: "Puzzle",
+                                 summary: "A space-themed puzzle.")
+        let results = GameLibraryQuery.apply(
+            to: [ordinary, favorite],
+            searchText: "NORTH",
+            favoritesOnly: true,
+            category: "RPG"
+        )
+        XCTAssertEqual(results.map(\.id), [favorite.id])
+    }
+
+    func testLibraryQuerySearchesRuntimeAndTagsAndTrimsWhitespace() {
+        let game = GameEntry(title: "Example", runtimeID: "madeira",
+                             tags: ["handheld", "action"])
+        XCTAssertEqual(GameLibraryQuery.apply(to: [game], searchText: "  MADEIRA  ").map(\.id), [game.id])
+        XCTAssertEqual(GameLibraryQuery.apply(to: [game], searchText: "HANDHELD").map(\.id), [game.id])
+        XCTAssertTrue(GameLibraryQuery.apply(to: [game], searchText: "missing").isEmpty)
+    }
+
+    func testLibraryQueryOrdersByActivityThenStableTitle() {
+        let date = Date(timeIntervalSince1970: 100)
+        let zebra = GameEntry(title: "Zebra", runtimeID: "demo", addedAt: date)
+        let alpha = GameEntry(title: "Alpha", runtimeID: "demo", addedAt: date)
+        let mostRecent = GameEntry(title: "Recent", runtimeID: "demo",
+                                   addedAt: date, lastPlayed: Date(timeIntervalSince1970: 200))
+        let results = GameLibraryQuery.apply(to: [zebra, mostRecent, alpha])
+        XCTAssertEqual(results.map(\.id), [mostRecent.id, alpha.id, zebra.id])
     }
 
     func testWindowsHandoffProfilesAreRegisteredAndNotEmbeddable() {
