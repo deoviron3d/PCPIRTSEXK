@@ -39,6 +39,14 @@ PR #9's `0010-export-madeira-discovery.patch` also changes the same `LibraryView
 5. Run the overlay validator and PortDeck CI on the target branch. Inspect the exact run IDs, job steps, and failures.
 6. Only after that slice passes should session-observation patch 0014 be considered. It depends on the same launch/session ownership contract and must not be treated as a universal runtime-idle detector.
 
+## Discovery export implementation (2026-12-20)
+
+- Added `MadeiraOverlay/patches/0005-madeira-discovery-export.patch` after patch 0003. It adds a separate export state and native `.fileExporter` flow without replacing the existing import sheet/action.
+- The export includes only Madeira UUID, optional PortDeck UUID, and title; records are sorted and validated for non-empty bounded titles, unique Madeira IDs, unique non-null PortDeck IDs, and at most 1,000 records.
+- Serialized JSON is limited to 10 MiB, matching the current target-branch PortDeck metadata import limit. Oversized payloads fail before presenting the file exporter.
+- Overlay validation passed on commit `4e4efb204a787f7a17cdddd560bb3e2c02ec7938` (run 50693582537), including patch application, contract greps, and Swift syntax parsing. This is not a full Madeira app compile.
+- PortDeck-side decoding/association of the Madeira discovery snapshot is not implemented yet; the export currently produces a metadata-only file for a future explicit review/import path.
+
 ## Immediate decision
 
 No PR #9 code was copied in this review. The concrete blocker is now narrowed: discovery export's UI patch overlaps the import UI patch already present on the required branch. The next code slice should adapt the export control and sheet presentation to the existing post-0003 view, then add its bounded payload check and matching tests. Preserve Madeira as the sole execution host, explicit UUID mapping, and Madeira-owned launch/session lifecycle.
