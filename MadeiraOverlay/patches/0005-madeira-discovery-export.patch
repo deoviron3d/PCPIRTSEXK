@@ -20,7 +20,7 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 +            portDeckSnapshotDocument = nil
 +        }
          .fullScreenCover(isPresented: $onboarding.presented) { OnboardingView() }
-@@ -3482,4 +3489,13 @@
+@@ -3482,4 +3489,12 @@
              Button { importPortDeckLibrary = true } label: {
                  Label("Import PortDeck library", systemImage: "square.and.arrow.down")
              }
@@ -33,7 +33,7 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 +                } catch { model.error = "Madeira snapshot could not be prepared: " + error.localizedDescription }
 +            } label { Label("Export Madeira library for PortDeck", systemImage: "square.and.arrow.up") }
          }
-@@ -7029,1 +7044,55 @@
+@@ -7029,2 +7044,76 @@
      }
  }
 +
