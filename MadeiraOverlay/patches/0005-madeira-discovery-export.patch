@@ -8,7 +8,7 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 +    @State private var exportPortDeckSnapshot = false
 +    @State private var portDeckSnapshotDocument: PortDeckSnapshotDocument?
      @State private var selected: LibraryEntry?
-@@ -3433,5 +3435,10 @@
+@@ -3433,6 +3435,11 @@
          .sheet(item: $portDeckImportReview) { review in
              PortDeckImportReviewView(payload: review.payload, entries: model.entries) { associations in
                  model.associatePortDeckGames(associations)
@@ -20,7 +20,7 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 +            portDeckSnapshotDocument = nil
 +        }
          .fullScreenCover(isPresented: $onboarding.presented) { OnboardingView() }
-@@ -3482,5 +3489,14 @@
+@@ -3482,4 +3489,13 @@
              Button { importPortDeckLibrary = true } label: {
                  Label("Import PortDeck library", systemImage: "square.and.arrow.down")
              }
