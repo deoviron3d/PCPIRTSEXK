@@ -54,3 +54,8 @@ The manual Madeira build workflow applies the patch only after verifying the pin
 upstream revision, using `git apply --check` first. This is a source integration slice;
 it still needs an actual Madeira Xcode build and follow-up tests before it can be
 considered compile-verified. No engine build has been started by adding this overlay.
+
+
+## Madeira discovery export
+
+Overlay patch `0005-madeira-discovery-export.patch` adds a native Madeira Library menu action that exports a JSON discovery snapshot for PortDeck. The payload contains only Madeira UUID, optional PortDeck UUID, and display title; it omits executable paths, bookmarks, game files, runtime profiles, and credentials. Records are sorted by Madeira UUID, duplicate identities and invalid titles are rejected, and the encoded UTF-8 payload is capped at 10 MiB to match the current PortDeck import boundary. This is an implemented Madeira-side export only: PortDeck-side decoding/association of this reverse snapshot and a full patched Madeira app build remain outstanding.
