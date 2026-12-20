@@ -31,7 +31,7 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 +                    portDeckSnapshotDocument = try PortDeckSnapshotDocument(games: games)
 +                    exportPortDeckSnapshot = true
 +                } catch { model.error = "Madeira snapshot could not be prepared: " + error.localizedDescription }
-+            } label { Label("Export Madeira library for PortDeck", systemImage: "square.and.arrow.up") }
++            } label: { Label("Export Madeira library for PortDeck", systemImage: "square.and.arrow.up") }
          }
 @@ -7030,0 +7045,74 @@
 +
