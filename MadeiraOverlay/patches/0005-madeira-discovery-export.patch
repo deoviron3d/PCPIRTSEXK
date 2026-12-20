@@ -33,8 +33,7 @@ diff --git a/app/Madeira/Library.swift b/app/Madeira/Library.swift
 +                } catch { model.error = "Madeira snapshot could not be prepared: " + error.localizedDescription }
 +            } label { Label("Export Madeira library for PortDeck", systemImage: "square.and.arrow.up") }
          }
-@@ -7030,1 +7045,75 @@
- }
+@@ -7030,0 +7045,74 @@
 +
 +// MARK: - PortDeck metadata-safe Madeira discovery export
 +// Executable paths, bookmarks, game files, profiles, and credentials never leave Madeira.
