@@ -65,6 +65,11 @@ jobs:
           grep -q 'debuggerCanAttach: signing.debuggable' Madeira/app/Madeira/Library.swift
           grep -q 'isDebuggerAttached()' Madeira/app/Madeira/Library.swift
 
+          grep -q 'struct PortDeckDiscoverySnapshot: Encodable' Madeira/app/Madeira/Library.swift
+          grep -q 'static let maximumBytes = 10' Madeira/app/Madeira/Library.swift
+          grep -q 'Export Madeira library for PortDeck' Madeira/app/Madeira/Library.swift
+          grep -q 'guard data.count <= Self.maximumBytes' Madeira/app/Madeira/Library.swift
+
       - name: Set up Swift for syntax validation
         uses: swift-actions/setup-swift@v2
         with:
