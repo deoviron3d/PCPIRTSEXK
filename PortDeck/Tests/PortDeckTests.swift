@@ -352,4 +352,83 @@ final class PortDeckTests: XCTestCase {
             XCTAssertFalse(descriptor?.handoff?.steps.isEmpty ?? true)
         }
     }
+
+    func testMadeiraDiscoveryImportDecodesStableIdentitiesForReview() throws {
+        let madeiraID = UUID(uuidString: "00000000-0000-0000-0000-000000000010")!
+        let portDeckID = UUID(uuidString: "00000000-0000-0000-0000-000000000020")!
+        let payload: [String: Any] = [
+            "format": MadeiraDiscoveryImport.expectedFormat,
+            "formatVersion": 1,
+            "games": [[
+                "id": madeiraID.uuidString,
+                "portDeckID": portDeckID.uuidString,
+                "title": "  Imported title  "
+            ]]
+        ]
+        let data = try JSONSerialization.data(withJSONObject: payload)
+        let snapshot = try MadeiraDiscoveryImport.decode(data)
+        XCTAssertEqual(snapshot.games.count, 1)
+        XCTAssertEqual(snapshot.games[0].id, madeiraID)
+        XCTAssertEqual(snapshot.games[0].portDeckID, portDeckID)
+        XCTAssertEqual(snapshot.games[0].title, "  Imported title  ")
+    }
+
+    func testMadeiraDiscoveryImportRejectsUnknownFormatAndVersion() throws {
+        func data(format: String, version: Int) throws -> Data {
+            try JSONSerialization.data(withJSONObject: [
+                "format": format, "formatVersion": version,
+                "games": [["id": UUID().uuidString, "title": "Game"]]
+            ])
+        }
+        XCTAssertThrowsError(try MadeiraDiscoveryImport.decode(data(format: "other", version: 1))) {
+            XCTAssertEqual($0 as? MadeiraDiscoveryImport.ImportError, .unsupportedFormat)
+        }
+        XCTAssertThrowsError(try MadeiraDiscoveryImport.decode(data(
+            format: MadeiraDiscoveryImport.expectedFormat, version: 2
+        ))) {
+            XCTAssertEqual($0 as? MadeiraDiscoveryImport.ImportError, .unsupportedVersion(2))
+        }
+    }
+
+    func testMadeiraDiscoveryImportRejectsEmptyDuplicateAndInvalidRecords() throws {
+        func data(_ games: [[String: Any]]) throws -> Data {
+            try JSONSerialization.data(withJSONObject: [
+                "format": MadeiraDiscoveryImport.expectedFormat,
+                "formatVersion": 1, "games": games
+            ])
+        }
+        XCTAssertThrowsError(try MadeiraDiscoveryImport.decode(data([]))) {
+            XCTAssertEqual($0 as? MadeiraDiscoveryImport.ImportError, .emptyLibrary)
+        }
+        let madeiraID = UUID().uuidString
+        let duplicateMadeira = [
+            ["id": madeiraID, "title": "One"],
+            ["id": madeiraID, "title": "Two"]
+        ]
+        XCTAssertThrowsError(try MadeiraDiscoveryImport.decode(data(duplicateMadeira))) {
+            XCTAssertEqual($0 as? MadeiraDiscoveryImport.ImportError, .duplicateMadeiraID)
+        }
+        let sharedPortDeckID = UUID().uuidString
+        let duplicatePortDeck = [
+            ["id": UUID().uuidString, "portDeckID": sharedPortDeckID, "title": "One"],
+            ["id": UUID().uuidString, "portDeckID": sharedPortDeckID, "title": "Two"]
+        ]
+        XCTAssertThrowsError(try MadeiraDiscoveryImport.decode(data(duplicatePortDeck))) {
+            XCTAssertEqual($0 as? MadeiraDiscoveryImport.ImportError, .duplicatePortDeckID)
+        }
+        XCTAssertThrowsError(try MadeiraDiscoveryImport.decode(data([
+            ["id": UUID().uuidString, "title": "   "]
+        ]))) {
+            XCTAssertEqual($0 as? MadeiraDiscoveryImport.ImportError, .invalidTitle)
+        }
+    }
+
+    func testMadeiraDiscoveryImportRejectsOversizedPayloadBeforeDecoding() {
+        let data = Data(repeating: 0x20, count: MadeiraDiscoveryImport.maximumBytes + 1)
+        XCTAssertThrowsError(try MadeiraDiscoveryImport.decode(data)) {
+            XCTAssertEqual($0 as? MadeiraDiscoveryImport.ImportError, .payloadTooLarge)
+        }
+    }
+
+
 }
