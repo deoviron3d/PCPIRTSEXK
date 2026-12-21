@@ -1,0 +1,17 @@
+diff --git a/app/Madeira/ContentView.swift b/app/Madeira/ContentView.swift
+--- a/app/Madeira/ContentView.swift
++++ b/app/Madeira/ContentView.swift
+@@ -1382,7 +1382,12 @@
+             .onAppear {
+                 jit_install_trap_handler()
+                 entitlements = EntitlementStatus.check()
+                 logEntitlementStatus()
+                 logStore.log("[build] \(BuildStamp.text)")
+                 DeviceDiagnostics.logStartup()
++                PortDeckMadeiraLibraryAdapter.launchHandler = { madeiraEntryID in
++                    guard let entry = LibraryModel.shared.entries.first(where: { $0.id == madeiraEntryID }) else { return false }
++                    self.launchLibraryEntry(entry)
++                    return true
++                }
+                 DockOffline.begin()
+                 FrontendChoice.logStartup()
