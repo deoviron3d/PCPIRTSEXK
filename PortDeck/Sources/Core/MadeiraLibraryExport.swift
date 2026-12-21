@@ -99,3 +99,69 @@ struct MadeiraLibraryExportDocument: FileDocument {
         FileWrapper(regularFileWithContents: data)
     }
 }
+
+/// Validated reader for Madeira's metadata-only discovery snapshot.
+/// This stage produces review data only; it never mutates the PortDeck library.
+struct MadeiraDiscoveryImport: Decodable, Equatable {
+    struct Game: Decodable, Equatable {
+        let id: UUID
+        let portDeckID: UUID?
+        let title: String
+    }
+
+    enum ImportError: Error, Equatable {
+        case payloadTooLarge
+        case unsupportedFormat
+        case unsupportedVersion(Int)
+        case emptyLibrary
+        case tooManyGames
+        case invalidTitle
+        case duplicateMadeiraID
+        case duplicatePortDeckID
+    }
+
+    static let expectedFormat = "app.madeira.library-snapshot"
+    static let supportedVersion = 1
+    static let maximumBytes = 10 * 1024 * 1024
+    static let maximumGames = 1_000
+    static let maximumTitleLength = 500
+
+    let games: [Game]
+
+    private struct Envelope: Decodable {
+        let format: String
+        let formatVersion: Int
+        let games: [Game]
+    }
+
+    private init(games: [Game]) {
+        self.games = games
+    }
+
+    static func decode(_ data: Data) throws -> MadeiraDiscoveryImport {
+        guard data.count <= maximumBytes else { throw ImportError.payloadTooLarge }
+        let envelope = try JSONDecoder().decode(Envelope.self, from: data)
+        guard envelope.format == expectedFormat else { throw ImportError.unsupportedFormat }
+        guard envelope.formatVersion == supportedVersion else {
+            throw ImportError.unsupportedVersion(envelope.formatVersion)
+        }
+        guard !envelope.games.isEmpty else { throw ImportError.emptyLibrary }
+        guard envelope.games.count <= maximumGames else { throw ImportError.tooManyGames }
+
+        var madeiraIDs = Set<UUID>()
+        var portDeckIDs = Set<UUID>()
+        for game in envelope.games {
+            let title = game.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty, title.count <= maximumTitleLength else {
+                throw ImportError.invalidTitle
+            }
+            guard madeiraIDs.insert(game.id).inserted else {
+                throw ImportError.duplicateMadeiraID
+            }
+            if let portDeckID = game.portDeckID, !portDeckIDs.insert(portDeckID).inserted {
+                throw ImportError.duplicatePortDeckID
+            }
+        }
+        return MadeiraDiscoveryImport(games: envelope.games)
+    }
+}
