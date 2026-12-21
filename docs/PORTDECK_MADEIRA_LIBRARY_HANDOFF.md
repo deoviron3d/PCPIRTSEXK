@@ -70,3 +70,15 @@ Do not export security-scoped bookmarks, absolute file paths, Wine prefix paths,
 ## Acceptance boundary
 
 A passing JSON/unit test proves only the file contract. Patch application proves only that the overlay applies. The feature is complete only after the app builds and the user-mediated import, explicit mapping, persistence, and Madeira-owned launch path are verified.
+
+
+## Madeira-to-PortDeck discovery snapshot
+
+PortDeck's MadeiraDiscoveryImport decoder reads the version-1 app.madeira.library-snapshot
+envelope produced by Madeira's native file exporter. It rejects payloads larger than
+10 MiB before JSON decoding, unsupported format identifiers/versions, empty or
+oversized game lists, blank/overlong titles, and duplicate Madeira or PortDeck UUIDs.
+The result is validated metadata-only review data; decoding does not mutate the
+library, infer identity from titles, or create launchable entries. The next slice
+must add explicit review/association UI and persist the chosen Madeira UUID while
+preserving the PortDeck UUID.
