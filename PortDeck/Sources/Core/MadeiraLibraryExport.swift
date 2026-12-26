@@ -15,7 +15,6 @@ struct MadeiraLibraryExport: Codable, Equatable {
         let title: String
         let category: String?
         let tags: [String]
-        let artworkReference: String?
         let developer: String?
         let releaseYear: Int?
         let summary: String?
@@ -24,7 +23,7 @@ struct MadeiraLibraryExport: Codable, Equatable {
         let lastPlayed: String?
 
         private enum CodingKeys: String, CodingKey {
-            case portDeckID, title, category, tags, artworkReference
+            case portDeckID, title, category, tags
             case developer, releaseYear, summary, isFavorite, addedAt, lastPlayed
         }
 
@@ -34,7 +33,6 @@ struct MadeiraLibraryExport: Codable, Equatable {
             try values.encode(title, forKey: .title)
             try values.encode(category, forKey: .category)
             try values.encode(tags, forKey: .tags)
-            try values.encode(artworkReference, forKey: .artworkReference)
             try values.encode(developer, forKey: .developer)
             try values.encode(releaseYear, forKey: .releaseYear)
             try values.encode(summary, forKey: .summary)
@@ -54,7 +52,6 @@ struct MadeiraLibraryExport: Codable, Equatable {
                 title: game.title,
                 category: game.category,
                 tags: game.tags,
-                artworkReference: game.artworkReference,
                 developer: game.developer,
                 releaseYear: game.releaseYear,
                 summary: game.summary,
