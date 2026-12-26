@@ -20,7 +20,7 @@ final class PortDeckTests: XCTestCase {
             isFavorite: true,
             category: "RPG",
             tags: ["story"],
-            artworkReference: "https://example.com/art.png",
+            artworkReference: "/private/user/Library/Application Support/artwork/game.png",
             developer: "Studio",
             releaseYear: 2024,
             summary: "Portable summary"
@@ -56,6 +56,7 @@ final class PortDeckTests: XCTestCase {
         XCTAssertNil(record["exeName"])
         XCTAssertNil(record["handoffScheme"])
         XCTAssertNil(record["handoffAppName"])
+        XCTAssertNil(record["artworkReference"], "Artwork references may expose private local paths or remote URLs.")
         XCTAssertNil(record["settings"])
     }
 
