@@ -10,7 +10,7 @@
 [![Madeira engine build](https://github.com/deoviron3d/PCPIRTSEXK/actions/workflows/build-madeira-engine.yml/badge.svg?branch=integration/madeira-engine-foundation)](https://github.com/deoviron3d/PCPIRTSEXK/actions/workflows/build-madeira-engine.yml)
 [![Source sync](https://github.com/deoviron3d/PCPIRTSEXK/actions/workflows/extract-portdeck-source.yml/badge.svg?branch=integration/madeira-engine-foundation)](https://github.com/deoviron3d/PCPIRTSEXK/actions/workflows/extract-portdeck-source.yml)
 
-[Explore the source](PortDeck/) · [Builds & artifacts](https://github.com/deoviron3d/PCPIRTSEXK/actions) · [Roadmap](docs/ROADMAP.md) · [Integration notes](docs/MADEIRA_PORTDECK_INTEGRATION.md)
+[Explore the source](PortDeck/) · [Builds & artifacts](https://github.com/deoviron3d/PCPIRTSEXK/actions) · [Engineering roadmap](docs/ROADMAP.md) · [Master feature roadmap](docs/MASTER_FEATURE_ROADMAP.md) · [Integration notes](docs/MADEIRA_PORTDECK_INTEGRATION.md) · [Native integration plan](docs/MADEIRA_NATIVE_INTEGRATION_PLAN.md)
 
 </div>
 
@@ -40,7 +40,8 @@ PortDeck is being developed as an iOS home for a personal game library, with a l
 - **Browse the app:** open [`PortDeck/`](PortDeck/) to inspect the extracted Xcode project.
 - **See what builds:** visit [GitHub Actions](https://github.com/deoviron3d/PCPIRTSEXK/actions) and open a workflow run’s Artifacts section.
 - **Read the technical plan:** [Madeira + PortDeck integration notes](docs/MADEIRA_PORTDECK_INTEGRATION.md).
-- **See what comes next:** [Project roadmap](docs/ROADMAP.md).
+- **See verified engineering milestones:** [Engineering roadmap](docs/ROADMAP.md).
+- **See the complete planned feature set and default development order:** [Master feature roadmap](docs/MASTER_FEATURE_ROADMAP.md).
 
 ## Repository layout
 
@@ -49,7 +50,7 @@ PortDeck is being developed as an iOS home for a personal game library, with a l
 | `PortDeck-0.4.zip` | Original project archive and canonical input to the ZIP build workflow |
 | [`PortDeck/`](PortDeck/) | Browsable source mirror generated from the archive |
 | [`.github/workflows/`](.github/workflows/) | Build, validation, engine packaging, and source synchronization automation |
-| [`docs/`](docs/) | Architecture notes, roadmap, and contributor guidance |
+| [`docs/`](docs/) | Architecture notes, engineering milestones, master feature roadmap, and contributor guidance |
 
 ### Important: archive and source mirror
 
@@ -82,14 +83,14 @@ The Madeira engine has its own upstream build process; see the [integration guid
 - Keep the upstream Madeira revision pinned and reproducible.
 - Integrate against real Madeira lifecycle and runtime APIs; do not treat Madeira as a drop-in replacement for PortDeck’s unrelated generic C adapter.
 - Keep changes small, reviewable, and build-tested.
-- Verify signing, installation, JIT requirements, and actual gameplay on supported physical hardware before calling the runtime ready.
+- Verify signing, installation, JIT requirements, and actual gameplay on device before calling the runtime ready.
 - Preserve third-party licenses and notices.
 
 ## Project status & honest boundaries
 
 A successful CI build proves that the configured source compiled and packaged in that runner. It does not prove that the app installs, launches, performs well, or runs a game on a physical device. Madeira’s current documented execution path uses FEX runtime translation; AOT is not active in this branch. An unsigned IPA also needs appropriate signing and provisioning before installation.
 
-For detailed status, platform constraints, and the staged plan, see [docs/MADEIRA_PORTDECK_INTEGRATION.md](docs/MADEIRA_PORTDECK_INTEGRATION.md).
+For verified milestones and release constraints, see [the engineering roadmap](docs/ROADMAP.md). For the complete intended feature scope and the rule governing the next development task, see [the master feature roadmap](docs/MASTER_FEATURE_ROADMAP.md).
 
 ## Contributing
 

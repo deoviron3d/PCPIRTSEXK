@@ -1,0 +1,32 @@
+name: Validate PortDeck source
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/native-madeira-vulkan-diagnostics
+    paths:
+      - "PortDeck/**"
+      - ".github/workflows/validate-portdeck-source.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portdeck-source-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Validate project structure and Swift syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd PortDeck
+          bash Tools/validate_project.sh

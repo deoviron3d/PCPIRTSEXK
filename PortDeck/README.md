@@ -59,3 +59,11 @@ PortDeck supports two real execution models: (1) an embedded native core impleme
 For embedded cores, add the signed `.framework` to the Xcode project and the app target's **Frameworks, Libraries, and Embedded Content** with **Embed & Sign**. Its framework bundle executable must be named by its `CFBundleExecutable` metadata and export `pd_create` and `pd_start`. The optional `pd_abi_version` must return `1` when present. PortDeck validates the embedded bundle before entering the player and validates ABI symbols before starting a game.
 
 **Important platform boundary:** iOS does not allow PortDeck to fetch arbitrary executable emulator cores and load them after installation. A core must be built for iOS, signed, and embedded at app build time. Actual emulator engines (for example, a Switch or Windows compatibility core) are not included in this repository; their upstream source, licenses, platform support, and integration work must be assessed separately.
+
+
+### Library filtering and ordering
+
+The library uses the shared `GameLibraryQuery` helper for favorite/category filters,
+metadata search (including runtime IDs and tags), and stable activity ordering.
+Its behavior is covered by unit tests so the library list and future library surfaces
+can share the same filtering rules.

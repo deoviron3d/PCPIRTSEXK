@@ -7,10 +7,13 @@ struct ManagementView: View {
     @StateObject private var backups = SaveBackupStore()
     @StateObject private var downloads = DownloadQueue()
     @State private var selectedGameID: UUID?
+    @State private var backupFilterGameID: UUID?
     @State private var showDownloadForm = false
+    @State private var downloadFilter = "All"
     @State private var shareURL: URL?
     @State private var backupToRestore: SaveBackup?
     @State private var backupToDelete: SaveBackup?
+    @State private var saveOperationInProgress = false
     @State private var errorMessage: String?
 
     private var selectedGame: GameEntry? { library.games.first(where: { $0.id == selectedGameID }) }
@@ -74,14 +77,32 @@ struct ManagementView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(game.title)
-                            Text(compatibility.record(for: game.id).status.title)
+                            let record = compatibility.record(for: game.id)
+                            Text(record.status.title)
                                 .font(.caption).foregroundStyle(.secondary)
+                            Text(compatibilityEvidenceSummary(record))
+                                .font(.caption2).foregroundStyle(.tertiary)
+                            Text("Updated " + record.updatedAt.formatted(date: .abbreviated, time: .shortened))
+                                .font(.caption2).foregroundStyle(.tertiary)
                         }
                     }
                 }
             }
             .navigationTitle("Compatibility")
         }
+    }
+
+    private func compatibilityEvidenceSummary(_ record: CompatibilityRecord) -> String {
+        let values = [
+            record.deviceModel,
+            record.osVersion.map { "iOS " + $0 },
+            record.runtimeVersion,
+            record.graphicsBackend
+        ].compactMap { value -> String? in
+            guard let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return value
+        }
+        return values.isEmpty ? "No environment details recorded" : values.joined(separator: " · ")
     }
 
     private var savesTab: some View {
@@ -96,25 +117,62 @@ struct ManagementView: View {
                             ForEach(library.games) { game in Text(game.title).tag(Optional(game.id)) }
                         }
                         if let game = selectedGame {
-                            Button { createBackup(game) } label: { Label("Back up selected game folder", systemImage: "plus.square.on.square") }
+                            Button { createBackup(game) } label: {
+                                if saveOperationInProgress {
+                                    Label("Creating backup…", systemImage: "hourglass")
+                                } else {
+                                    Label("Back up selected game folder", systemImage: "plus.square.on.square")
+                                }
+                            }
+                            .disabled(saveOperationInProgress)
                         }
                         Text("Backups are full snapshots of the selected file or folder, not just an emulator's internal save slot. Ensure you have enough free storage.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
+                Section {
+                    HStack {
+                        Label("\(backups.backups.count) snapshots", systemImage: "externaldrive.fill")
+                        Spacer()
+                        Text(ByteCountFormatter.string(fromByteCount: backups.backups.reduce(Int64(0)) { $0 + $1.byteCount }, countStyle: .file))
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.subheadline)
+                    Picker("Show backups", selection: $backupFilterGameID) {
+                        Text("All games").tag(Optional<UUID>.none)
+                        ForEach(library.games) { game in Text(game.title).tag(Optional(game.id)) }
+                    }
+                    .pickerStyle(.menu)
+                } header: {
+                    Text("Backup storage")
+                }
                 Section("Available backups") {
-                    let visible = backups.backups.filter { selectedGameID == nil || $0.gameID == selectedGameID }
-                    if visible.isEmpty { Text("No backups yet.").foregroundStyle(.secondary) }
+                    let visible = backups.backups.filter { backupFilterGameID == nil || $0.gameID == backupFilterGameID }
+                    if visible.isEmpty { Text("No backups for this selection.").foregroundStyle(.secondary) }
                     ForEach(visible) { backup in
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(backup.sourceName).font(.headline)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(backup.sourceName).font(.headline)
+                                Spacer()
+                                if library.games.contains(where: { $0.id == backup.gameID }) {
+                                    Label("Linked", systemImage: "link")
+                                        .font(.caption2).foregroundStyle(.secondary)
+                                } else {
+                                    Label("Orphaned", systemImage: "exclamationmark.triangle")
+                                        .font(.caption2).foregroundStyle(.orange)
+                                }
+                            }
+                            if let owner = library.games.first(where: { $0.id == backup.gameID }) {
+                                Text(owner.title).font(.subheadline)
+                            }
                             Text("\(backup.createdAt.formatted(date: .abbreviated, time: .shortened)) · \(ByteCountFormatter.string(fromByteCount: backup.byteCount, countStyle: .file))")
                                 .font(.caption).foregroundStyle(.secondary)
                             HStack {
                                 Button("Restore") { backupToRestore = backup }
-                                    .disabled(!library.games.contains(where: { $0.id == backup.gameID }))
+                                    .disabled(saveOperationInProgress || !library.games.contains(where: { $0.id == backup.gameID }))
                                 Spacer()
                                 Button("Delete", role: .destructive) { backupToDelete = backup }
+                                    .disabled(saveOperationInProgress)
                             }
                             .font(.subheadline)
                         }
@@ -126,6 +184,14 @@ struct ManagementView: View {
         }
     }
 
+    private var visibleDownloads: [DownloadItem] {
+        guard downloadFilter != "All",
+              let state = DownloadItem.State(rawValue: downloadFilter.lowercased()) else {
+            return downloads.items
+        }
+        return downloads.items.filter { $0.state == state }
+    }
+
     private var downloadsTab: some View {
         NavigationStack {
             List {
@@ -134,17 +200,46 @@ struct ManagementView: View {
                     Text("Downloads are user-supplied HTTP/HTTPS URLs. PortDeck does not fetch copyrighted game content or keys. Completed files are saved in PortDeck's Downloads folder.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
+                Section {
+                    HStack(spacing: 0) {
+                        downloadCount("Queued", state: .queued)
+                        Spacer()
+                        downloadCount("Active", state: .downloading)
+                        Spacer()
+                        downloadCount("Done", state: .completed)
+                        Spacer()
+                        downloadCount("Failed", state: .failed)
+                    }
+                    Picker("Show", selection: $downloadFilter) {
+                        ForEach(["All", "Queued", "Downloading", "Completed", "Failed", "Cancelled"], id: \.self) { value in
+                            Text(value).tag(value)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                } header: {
+                    Text("Download activity")
+                }
                 Section("Queue") {
-                    if downloads.items.isEmpty { Text("The queue is empty.").foregroundStyle(.secondary) }
-                    ForEach(downloads.items) { item in
+                    if visibleDownloads.isEmpty {
+                        Text(downloads.items.isEmpty ? "The queue is empty." : "No downloads match this filter.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(visibleDownloads) { item in
                         VStack(alignment: .leading, spacing: 5) {
                             Text(item.title).font(.headline)
-                            Text(item.state.rawValue.capitalized + (item.localFilename.map { " · \($0)" } ?? ""))
-                                .font(.caption).foregroundStyle(.secondary)
+                            HStack(spacing: 6) {
+                                downloadStateIcon(item.state)
+                                Text(item.state.rawValue.capitalized)
+                                if let host = item.remoteURL.host { Text("· \(host)") }
+                                if let filename = item.localFilename { Text("· \(filename)") }
+                            }
+                            .font(.caption).foregroundStyle(.secondary)
+                            Text(item.createdAt.formatted(date: .abbreviated, time: .shortened))
+                                .font(.caption2).foregroundStyle(.tertiary)
                             if item.state == .downloading {
                                 if item.progress > 0 { ProgressView(value: item.progress) }
                                 else { ProgressView() }
-                                Text(item.progress > 0 ? "\(Int(item.progress * 100))%" : "Downloading…")
+                                Text(item.progress > 0 ? "\(Int(item.progress * 100))% transferred" : "Downloading…")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             if let message = item.errorMessage { Text(message).font(.caption).foregroundStyle(.red) }
@@ -168,9 +263,30 @@ struct ManagementView: View {
         }
     }
 
+    @ViewBuilder
+    private func downloadCount(_ title: String, state: DownloadItem.State) -> some View {
+        VStack(spacing: 2) {
+            Text("\(downloads.items.filter { $0.state == state }.count)")
+                .font(.headline.monospacedDigit())
+            Text(title).font(.caption2).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func downloadStateIcon(_ state: DownloadItem.State) -> some View {
+        switch state {
+        case .queued: Image(systemName: "clock").foregroundStyle(.secondary)
+        case .downloading: Image(systemName: "arrow.down.circle.fill").foregroundStyle(.blue)
+        case .completed: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red)
+        case .cancelled: Image(systemName: "xmark.circle").foregroundStyle(.secondary)
+        }
+    }
+
     private var diagnosticsTab: some View {
         NavigationStack {
-            Form {
+            List {
                 Section("Diagnostic export") {
                     Text("Exports PortDeck runtime, file-access, download, save-backup and compatibility events. The export excludes game content and save files.")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -190,9 +306,16 @@ struct ManagementView: View {
     }
 
     private func createBackup(_ game: GameEntry) {
+        guard !saveOperationInProgress else { return }
+        saveOperationInProgress = true
         Task {
-            do { try await backups.createBackup(for: game); errorMessage = "Backup created successfully." }
-            catch { errorMessage = error.localizedDescription }
+            defer { saveOperationInProgress = false }
+            do {
+                try await backups.createBackup(for: game)
+                errorMessage = "Backup created successfully."
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
@@ -201,9 +324,16 @@ struct ManagementView: View {
             errorMessage = "The original library entry no longer exists."
             return
         }
+        guard !saveOperationInProgress else { return }
+        saveOperationInProgress = true
         Task {
-            do { try await backups.restore(backup, to: game); errorMessage = "Backup restored successfully." }
-            catch { errorMessage = error.localizedDescription }
+            defer { saveOperationInProgress = false }
+            do {
+                try await backups.restore(backup, to: game)
+                errorMessage = "Backup restored successfully."
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
@@ -219,23 +349,53 @@ private struct CompatibilityEditor: View {
     @State private var status: CompatibilityStatus = .untested
     @State private var notes = ""
     @State private var runtimeVersion = ""
+    @State private var gameBuild = ""
+    @State private var deviceModel = ""
+    @State private var osVersion = ""
+    @State private var graphicsBackend = ""
+    @State private var settingsSummary = ""
     @State private var loaded = false
+    @State private var savedMessage: String?
 
     var body: some View {
-        Form {
-            Section("Result") {
+        List {
+            Section("Observed result") {
                 Picker("Status", selection: $status) {
                     ForEach(CompatibilityStatus.allCases) { Text($0.title).tag($0) }
                 }
                 TextField("Runtime / core version", text: $runtimeVersion)
+                TextField("Game build / version", text: $gameBuild)
             }
-            Section("Notes") {
+            Section("Test environment") {
+                TextField("Device model", text: $deviceModel)
+                TextField("iOS version", text: $osVersion)
+                TextField("Graphics backend", text: $graphicsBackend)
+                TextField("Relevant settings", text: $settingsSummary, axis: .vertical)
+                    .lineLimit(2...4)
+                Text("Record the exact environment used. Leave unknown values blank; do not infer compatibility from another device or configuration.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Evidence and notes") {
                 TextEditor(text: $notes).frame(minHeight: 120)
+                if let savedMessage {
+                    Label(savedMessage, systemImage: "checkmark.circle")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
             }
             Section {
-                Button("Save compatibility result") {
-                    store.update(CompatibilityRecord(gameID: game.id, status: status, notes: notes, runtimeVersion: runtimeVersion))
+                Button("Save compatibility evidence") {
+                    let existing = store.record(for: game.id)
+                    store.update(CompatibilityRecord(
+                        id: existing.id, gameID: game.id, status: status, notes: notes,
+                        runtimeVersion: runtimeVersion,
+                        gameBuild: cleaned(gameBuild), deviceModel: cleaned(deviceModel),
+                        osVersion: cleaned(osVersion), graphicsBackend: cleaned(graphicsBackend),
+                        settingsSummary: cleaned(settingsSummary)
+                    ))
+                    savedMessage = "Evidence saved · " + Date.now.formatted(date: .abbreviated, time: .shortened)
                 }
+            } footer: {
+                Text("Status is a manual report, not an automatic guarantee that the game works.")
             }
         }
         .navigationTitle(game.title)
@@ -245,8 +405,18 @@ private struct CompatibilityEditor: View {
             status = record.status
             notes = record.notes
             runtimeVersion = record.runtimeVersion
+            gameBuild = record.gameBuild ?? ""
+            deviceModel = record.deviceModel ?? ""
+            osVersion = record.osVersion ?? ""
+            graphicsBackend = record.graphicsBackend ?? ""
+            settingsSummary = record.settingsSummary ?? ""
             loaded = true
         }
+    }
+
+    private func cleaned(_ value: String) -> String? {
+        let result = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return result.isEmpty ? nil : result
     }
 }
 
@@ -260,7 +430,7 @@ private struct DownloadAddView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            List {
                 Section("Download source") {
                     TextField("Name", text: $title)
                     TextField("HTTPS URL", text: $url).textInputAutocapitalization(.never).keyboardType(.URL).autocorrectionDisabled()
