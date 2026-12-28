@@ -424,6 +424,47 @@ final class PortDeckTests: XCTestCase {
         }
     }
 
+
+    func testMadeiraDiscoveryImportRejectsMoreThanMaximumGameCount() throws {
+        let games = (0...MadeiraDiscoveryImport.maximumGames).map { index in
+            [
+                "id": UUID().uuidString,
+                "title": "Game \\(index)"
+            ]
+        }
+        let payload: [String: Any] = [
+            "format": MadeiraDiscoveryImport.expectedFormat,
+            "formatVersion": MadeiraDiscoveryImport.supportedVersion,
+            "games": games
+        ]
+        let data = try JSONSerialization.data(withJSONObject: payload)
+
+        XCTAssertThrowsError(try MadeiraDiscoveryImport.decode(data)) {
+            XCTAssertEqual($0 as? MadeiraDiscoveryImport.ImportError, .tooManyGames)
+        }
+    }
+
+    func testMadeiraDiscoveryImportEnforcesTitleLengthBoundary() throws {
+        func payload(title: String) throws -> Data {
+            try JSONSerialization.data(withJSONObject: [
+                "format": MadeiraDiscoveryImport.expectedFormat,
+                "formatVersion": MadeiraDiscoveryImport.supportedVersion,
+                "games": [[
+                    "id": UUID().uuidString,
+                    "title": title
+                ]]
+            ])
+        }
+
+        let maximumTitle = String(repeating: "A", count: MadeiraDiscoveryImport.maximumTitleLength)
+        XCTAssertNoThrow(try MadeiraDiscoveryImport.decode(payload(title: maximumTitle)))
+
+        let oversizedTitle = maximumTitle + "A"
+        XCTAssertThrowsError(try MadeiraDiscoveryImport.decode(payload(title: oversizedTitle))) {
+            XCTAssertEqual($0 as? MadeiraDiscoveryImport.ImportError, .invalidTitle)
+        }
+    }
+
     func testMadeiraDiscoveryImportRejectsOversizedPayloadBeforeDecoding() {
         let data = Data(repeating: 0x20, count: MadeiraDiscoveryImport.maximumBytes + 1)
         XCTAssertThrowsError(try MadeiraDiscoveryImport.decode(data)) {
